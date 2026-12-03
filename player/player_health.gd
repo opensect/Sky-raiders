@@ -12,7 +12,7 @@ enum WeaponState { READY, FIRING, RELOADING }
 var p # the owner (player/player.gd)
 
 const HEALTH_REGEN_DELAY := 1.0
-const HEALTH_REGEN_RATE := 1.0 # HP per second
+const HEALTH_REGEN_RATE := 3.0 # HP per second (was 1.0 — too slow to be noticeable in play)
 
 # Float accumulator so 1 HP/s actually ticks at 60fps (delta ~0.016 per frame).
 var _regen_accum: float = 0.0

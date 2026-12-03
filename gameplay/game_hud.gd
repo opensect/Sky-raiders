@@ -402,7 +402,6 @@ func _update_scoreboard_rows(list: VBoxContainer) -> void:
 		var is_self = int(p.peer_id) == my_id
 		list.add_child(_stats_row(rank, p.player_name, team_txt, p.kills, p.deaths, float(st["kd"]), int(st["accuracy"]), is_self, p.player_color))
 		rank += 1
-		rank += 1
 
 
 func _update_host_ip_label() -> void:

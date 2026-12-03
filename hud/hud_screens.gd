@@ -221,7 +221,9 @@ func _build_scoreboard() -> void:
 	close_btn.text = "Close"
 	g.hud_builder._style_hud_button(close_btn)
 	close_btn.custom_minimum_size = Vector2(0, 56)
-	close_btn.pressed.connect(func() -> void: g.scoreboard_panel.visible = false)
+	close_btn.pressed.connect(func() -> void:
+		g.scoreboard_panel.visible = false
+		g._set_touch_controls_visible(true))
 	box.add_child(close_btn)
 
 

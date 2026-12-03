@@ -179,16 +179,16 @@ func _check_match_end() -> void:
 					winner = child.player_name
 			reason = "time up - most kills wins!"
 		else:
-			var red := 0
-			var blue := 0
+			var red2 := 0
+			var blue2 := 0
 			for child in g.players_node.get_children():
 				if child.team == 0:
-					red += child.kills
+					red2 += child.kills
 				elif child.team == 1:
-					blue += child.kills
-			if red > blue:
+					blue2 += child.kills
+			if red2 > blue2:
 				winner = "RED TEAM"
-			elif blue > red:
+			elif blue2 > red2:
 				winner = "BLUE TEAM"
 			else:
 				winner = "DRAW"

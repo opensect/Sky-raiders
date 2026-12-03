@@ -123,7 +123,7 @@ func join_game(ip: String, password: String = "") -> void:
 		return
 	GameData.host_ip = ip
 	var peer := ENetMultiplayerPeer.new()
-	var err = peer.create_client(ip, m.PORT)
+	var err = peer.create_client(ip, _server_port())
 	if err != OK:
 		m._set_status("Could not connect to " + ip + " (error " + str(err) + "). Check the IP and Wi-Fi.")
 		return
@@ -452,8 +452,8 @@ func _refresh_room_list() -> void:
 	for room_index in visible_count:
 		var room: Dictionary = rooms[room_index]
 		var ip := String(room["ip"])
-		var map_name := GameData.MAP_NAMES[int(room["map_id"])] if int(room["map_id"]) < GameData.MAP_NAMES.size() else "?"
-		var mode_name := GameData.MODE_NAMES[int(room["mode"])] if int(room["mode"]) < GameData.MODE_NAMES.size() else "?"
+		var map_name := GameData.MAP_NAMES[int(room.get("map_id", 0))] if int(room.get("map_id", 0)) < GameData.MAP_NAMES.size() else "?"
+		var mode_name := GameData.MODE_NAMES[int(room.get("mode", 0))] if int(room.get("mode", 0)) < GameData.MODE_NAMES.size() else "?"
 		var lock := " 🔒" if bool(room["private"]) else ""
 		var b := Button.new()
 		b.text = "%s%s (%d/%d) | %s | %s" % [String(room["room_name"]), lock, int(room["players"]), int(room["max_players"]), map_name, mode_name]

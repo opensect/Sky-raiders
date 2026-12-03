@@ -5,7 +5,7 @@ extends RefCounted
 # No personal info is stored here - just a display name the player types.
 
 const SAVE_PATH := "user://settings.cfg"
-const BUILD_VERSION := "4.2" # LAN join handshake rejects incompatible builds.
+const BUILD_VERSION := "4.3" # LAN join handshake rejects incompatible builds.
 
 static var player_name: String = "Player"
 static var color_index: int = 0

@@ -305,10 +305,9 @@ func _hit_player(p: Node, hit_pos: Vector2) -> void:
 			# Hit regions + distance falloff (GAP-25/42, spec §17.3):
 			# head 1.5x / torso 1.0x / legs 0.75x, damage fading to
 			# 0.7x at max range. Knockback per weapon (GAP-46).
-			var shooter2 = game.players_node.get_node_or_null(str(owner_id))
 			var dist := 0.0
-			if shooter2 != null:
-				dist = shooter2.global_position.distance_to(hit_pos)
+			if shooter != null:
+				dist = shooter.global_position.distance_to(hit_pos)
 			var region: String = p.hit_region(hit_pos, p.global_position)
 			var final_dmg: int = p.calculate_damage(damage, region, dist, kind)
 			var kb: float = float(WeaponData.get_weapon(kind).get("knockback", 0.0))

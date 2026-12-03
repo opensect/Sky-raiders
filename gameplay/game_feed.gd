@@ -312,7 +312,7 @@ func _room_card() -> Dictionary:
 		"max_players": g.max_players,
 		"map_id": g.map_id,
 		"mode": g.game_mode,
-		"status": "playing" if not g.match_over else "playing",
+		"status": "playing" if not g.match_over else "finished",
 		"port": g.PORT,
 		"private": GameData.room_private,
 	}

@@ -161,7 +161,7 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	if typeof(sb_value) != TYPE_ARRAY or sb_value.size() > 3:
 		return
 	var owned_value = snap.get("own", p._owned_extra)
-	if typeof(owned_value) != TYPE_ARRAY or owned_value.size() > 1:
+	if typeof(owned_value) != TYPE_ARRAY or owned_value.size() > 4:
 		return
 	var owned_extra: Array = []
 	for value in owned_value:
@@ -219,15 +219,6 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	if p.multiplayer.is_server() and sender > 0:
 		_accept_owner_input(snap, sender, packet_aim, now)
 		return
-	var pos: Vector2 = packet_pos
-	var vel: Vector2 = packet_vel
-	if p.multiplayer.is_server() and sender > 0:
-		var game = p.get_game_node()
-		if game != null:
-			var snapshot_weapon := int(snap.get("wpn", p.weapon))
-			var snapshot_mag := int(snap.get("mag", p.mag_ammo))
-			var snapshot_reloading := bool(int(snap.get("rel", 1 if p._remote_reloading else 0)))
-			game.shooting_sync.observe_player_snapshot(sender, snapshot_weapon, snapshot_mag, snapshot_reloading)
 	p.sync_position = pos
 	p.sync_velocity = vel
 	p.aim_angle = wrapf(packet_aim, -PI, PI)
