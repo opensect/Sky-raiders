@@ -10,12 +10,20 @@ extends RefCounted
 
 var g # the owner (game.gd)
 
+const MAX_TRANSIENT_FX_ROOTS := 128
+
 
 func _init(owner) -> void:
 	g = owner
 
 
+func _has_fx_capacity() -> bool:
+	return g.fx_node.get_child_count() < MAX_TRANSIENT_FX_ROOTS
+
+
 func spawn_impact_fx(pos: Vector2, small: bool = false) -> void:
+	if not _has_fx_capacity():
+		return
 	if small:
 		# QA-092 (v3.7): bullet impacts + hard landings use the
 		# library hit spark (white-gold flash + twinkle + ring +
@@ -43,12 +51,16 @@ func spawn_impact_fx(pos: Vector2, small: bool = false) -> void:
 # pickup was taken. Called from pickup.gd despawn(grabbed=true),
 # which runs on every peer, so everyone sees the grab.
 func spawn_pickup_fx(pos: Vector2) -> void:
+	if not _has_fx_capacity():
+		return
 	ReebooFx2D.spawn(GameAssets.COIN_PICKUP_SCENE, g.fx_node, pos)
 
 
 # QA-085 (v3.7): landing dust — a soft tan dust puff at the feet.
 # Purely visual, same tween-and-free pattern as spawn_impact_fx.
 func spawn_dust_fx(pos: Vector2) -> void:
+	if not _has_fx_capacity():
+		return
 	var spr := Sprite2D.new()
 	spr.texture = GameAssets.DUST_TEX
 	spr.position = pos
@@ -66,6 +78,16 @@ func request_explosion(pos: Vector2, radius: float, damage: int, from_id: int, w
 	# FX on every peer; damage only on the server.
 	# weapon_id: the weapon that caused it (4 = rocket), -2 = grenade,
 	# -1 = barrel/other explosion (kill feed label).
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
+	if not is_finite(radius) or radius < 0.0 or radius > 1000.0:
+		return
+	if damage < 0 or damage > 250 or from_id < 0 or from_id > 2147483647:
+		return
+	if weapon_id < -2 or weapon_id >= WeaponData.TABLE.size():
+		return
+	if not g.multiplayer.is_server():
+		return
 	_spawn_explosion_fx(pos, radius)
 	if g.multiplayer.is_server():
 		var killer = g.players_node.get_node_or_null(str(from_id))
@@ -126,6 +148,8 @@ func request_explosion(pos: Vector2, radius: float, damage: int, from_id: int, w
 
 
 func _spawn_explosion_fx(pos: Vector2, radius: float) -> void:
+	if not _has_fx_capacity():
+		return
 	# QA-092 (v3.7): the blast core is the library explosion_small
 	# (toon fireball + smoke + shockwave + embers, shader-driven)
 	# instead of the old static fireball/smoke sprites. The base

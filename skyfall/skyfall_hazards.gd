@@ -191,6 +191,11 @@ func _sf_free_rock_marker(r: Dictionary) -> void:
 
 
 func sf_rock_remote(x: float) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(x) or absf(x) > 50000.0:
+		return
 	var rocks: Dictionary = g.MAPS[g.map_id].get("rocks", {})
 	var node := Sprite2D.new()
 	node.texture = GameAssets.SF_TEX_ROCK
@@ -381,6 +386,9 @@ func _sf_update_mines(delta: float) -> void:
 
 
 func sf_mine_trigger_remote(idx: int) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	# Host saw a player step on mine idx — every peer starts the
 	# same 1.0 s fuse. Idempotent: a late or duplicate RPC on an
 	# already-triggered mine changes nothing.
@@ -421,6 +429,9 @@ func _sf_break_barricade(b: Dictionary) -> void:
 
 
 func sf_barricade_remote(idx: int, alive: bool) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	if idx < 0 or idx >= g._sf_barricades.size():
 		return
 	var b: Dictionary = g._sf_barricades[idx]

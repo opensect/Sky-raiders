@@ -16,9 +16,9 @@ extends RefCounted
 const DEFAULT_SIZE := 96
 
 var _pool: Array = []
+var _available: Array = []
 var _scene: PackedScene
 var _parent: Node
-var _next_index: int = 0
 
 
 func _init(scene: PackedScene, parent: Node, pool_size: int = DEFAULT_SIZE) -> void:
@@ -32,17 +32,14 @@ func _init(scene: PackedScene, parent: Node, pool_size: int = DEFAULT_SIZE) -> v
 		b.name = "pool_%d" % i
 		_parent.add_child(b)
 		_pool.append(b)
+		_available.append(b)
 
 
 func obtain() -> Node:
-	var count := _pool.size()
-	for offset in count:
-		var index := (_next_index + offset) % count
-		var b = _pool[index]
-		if not b.active:
-			b.active = true
-			_next_index = (index + 1) % count
-			return b
+	if not _available.is_empty():
+		var b = _available.pop_back()
+		b.active = true
+		return b
 	# Pool exhausted (very heavy fire): allocate a one-off bullet.
 	var extra = _scene.instantiate()
 	extra.pooled = false
@@ -55,11 +52,14 @@ func release(b: Node) -> void:
 	if not b.pooled:
 		b.queue_free()
 		return
+	if not b.active:
+		return
 	b.active = false
 	b.visible = false
 	b.set_physics_process(false)
 	# Park it far off-screen so a stale visual can never show.
 	b.position = Vector2(-10000, -10000)
+	_available.append(b)
 
 
 func active_count() -> int:

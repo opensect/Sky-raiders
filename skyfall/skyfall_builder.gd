@@ -156,28 +156,16 @@ func _build_skyfall(map: Dictionary) -> void:
 	# arrows). The wind zones and the jetpack stay working, just
 	# unmarked. The map data "jetpack_lines" is KEPT (FT-SF-MAP
 	# asserts size == 2); only the drawing is deleted.
-	# QA-114 (v3.9): colour-coded routes — every platform gets a
-	# small strip in its route colour (WEST cyan / CENTRE gold /
-	# EAST green, by x-centre). Same colours on the HUD height bar.
-	var plats: Array = map.get("platforms", [])
-	for pr in plats:
-		var prect: Rect2 = pr
-		var route = g.skyfall_route_of(prect.get_center().x)
-		var strip := Polygon2D.new()
-		var sx := prect.position.x
-		var sy := prect.position.y
-		strip.polygon = PackedVector2Array([Vector2(sx, sy - 6), Vector2(sx + 60, sy - 6), Vector2(sx + 60, sy), Vector2(sx, sy)])
-		strip.color = g.SF_ROUTE_COLORS[route]
-		strip.z_index = 1
-		g.add_child(strip)
-	# QA-115 (v3.9): dynamic scenery — the map must feel alive, not
-	# a still picture. Scenery only, no gameplay effect.
-	_build_skyfall_scenery(map)
+	# Keep gameplay geometry visually clean. Route identity is shown
+	# on the HUD and by actual route placement, not repeated color strips.
+	# Initialize only the transient combat FX list; decorative background
+	# noise is intentionally omitted.
+	_build_skyfall_scenery()
 	# QA-124 (v3.11): per-level themes — backdrop image + lighting +
 	# mid silhouette + platform tint, one distinct look per level.
 	_build_skyfall_themes(map)
 	# QA-129 (v3.11): per-level weather/mood + ambient life.
-	_build_skyfall_weather(map)
+	_build_skyfall_weather()
 	# QA-126 (v3.11): hazard visuals (lava pool, fire jets) — the
 	# damage itself runs in _sf_update_hazards.
 	_build_skyfall_hazards(map)
@@ -213,90 +201,22 @@ func _sf_tile_sprites_at(rect: Rect2) -> Array:
 	return out
 
 
-func _build_skyfall_scenery(map: Dictionary) -> void:
-	# QA-115 (v3.9): DYNAMIC SCENERY — drifting clouds, a flowing
-	# waterfall, a helicopter crossing the sky, and distant
-	# lightning flashes during the storm. All code-drawn (the pack
-	# has no art for these) and all scenery-only: no collision, no
-	# gameplay effect, ~20 nodes of cheap transforms (no per-frame
-	# allocations), so phones are unaffected. The colours stay muted
-	# so the routes stay readable. QA-132: the gears and steam
-	# puffs are deleted (they read as solid platforms/circles).
-	var clouds: Array = []
-	for ci in 5:
-		var cloud := Node2D.new()
-		cloud.position = Vector2(float(ci) * 700.0 + 200.0, 600.0 + float(ci) * 1900.0)
-		cloud.z_index = -2
-		g.add_child(cloud)
-		for bi in 3:
-			var blob := Polygon2D.new()
-			var pts := PackedVector2Array()
-			for i in 16:
-				var a := TAU * float(i) / 16.0
-				pts.append(Vector2(cos(a) * (90.0 + float(bi) * 30.0), sin(a) * 28.0))
-			blob.polygon = pts
-			blob.color = Color(0.85, 0.88, 0.95, 0.10)
-			blob.position = Vector2(float(bi) * 110.0 - 110.0, float(bi % 2) * 14.0)
-			cloud.add_child(blob)
-		clouds.append({"node": cloud, "speed": 12.0 + float(ci) * 4.0})
-	# Waterfall on the left cliff face (Broken Cliffs, new L1,
-	# y 9300-10500): a translucent sheet + 5 white streaks that
-	# scroll downward.
-	var fall := Polygon2D.new()
-	fall.polygon = PackedVector2Array([Vector2(250, 9300), Vector2(330, 9300), Vector2(330, 10500), Vector2(250, 10500)])
-	fall.color = Color(0.55, 0.75, 0.95, 0.30)
-	fall.z_index = -1
-	g.add_child(fall)
-	var streaks: Array = []
-	for si in 5:
-		var st := Line2D.new()
-		st.width = 3.0
-		st.default_color = Color(1, 1, 1, 0.55)
-		st.points = PackedVector2Array([Vector2(258 + float(si) * 14.0, 9350), Vector2(258 + float(si) * 14.0, 9450)])
-		st.z_index = -1
-		g.add_child(st)
-		streaks.append(st)
-	# Helicopter silhouette crossing the sky above the summit.
-	var heli := Node2D.new()
-	heli.position = Vector2(-200, 520)
-	heli.z_index = -2
-	g.add_child(heli)
-	var hbody := Polygon2D.new()
-	hbody.polygon = PackedVector2Array([Vector2(-40, 0), Vector2(30, -12), Vector2(60, 0), Vector2(30, 12), Vector2(-40, 10)])
-	hbody.color = Color(0.08, 0.08, 0.10, 0.85)
-	heli.add_child(hbody)
-	var htail := Polygon2D.new()
-	htail.polygon = PackedVector2Array([Vector2(-40, -4), Vector2(-95, -14), Vector2(-95, -6), Vector2(-40, 4)])
-	htail.color = Color(0.08, 0.08, 0.10, 0.85)
-	heli.add_child(htail)
-	var hrotor := Line2D.new()
-	hrotor.width = 3.0
-	hrotor.default_color = Color(0.08, 0.08, 0.10, 0.85)
-	hrotor.points = PackedVector2Array([Vector2(-70, -18), Vector2(70, -18)])
-	heli.add_child(hrotor)
-	# QA-132: the rotating gears are GONE (user report — toothed
-	# circles that looked solid but had no collision) and the
-	# steam puffs are GONE (same reason — circles you cannot land
-	# on). The waterfall, helicopter and lightning flash stay.
-	# Distant lightning flash: a full-map white sheet, invisible
-	# until a storm flash fires (see _update_skyfall_scenery).
-	var flash := Polygon2D.new()
-	flash.polygon = PackedVector2Array([Vector2(0, 0), Vector2(3400, 0), Vector2(3400, 10800), Vector2(0, 10800)])
-	flash.color = Color(1, 1, 1, 0.0)
-	flash.z_index = -2
-	g.add_child(flash)
-	g._sf_scenery = {"clouds": clouds, "streaks": streaks, "heli": heli, "flash": flash, "flash_timer": 3.0, "flash_alpha": 0.0}
+func _build_skyfall_scenery() -> void:
+	# The previous clouds, waterfall streaks, helicopter silhouette and
+	# full-map lightning wash added visual noise without gameplay value.
+	# Keep only one-shot, localized combat FX allocated on demand.
+	g._sf_scenery = {"one_shots": []}
 
 
-# PER-LEVEL THEMES: preserve mood and material tint while using the
-# clean gradient backdrop. The pack's level strips contain baked labels,
-# sight lines, and platform art that does not match live collision.
-# MID = a restrained silhouette, NEAR = decor + tinted platform tiles.
+# PER-LEVEL THEMES: preserve mood and material tint using low-contrast
+# washes over the shared backdrop. The pack's level strips contain baked
+# labels, sight lines and fake floors, so they are not loaded here.
+# NEAR = decor + tinted platform tiles; no mid-ground silhouettes.
 # Merged levels use BOTH their images (top half / bottom half).
 # Level bands (y grows downward): L1 9000-10800, L2 7200-9000,
 # L3 5400-7200, L4 3600-5400, L5 1800-3600, L6 0-1800.
 func _build_skyfall_themes(map: Dictionary) -> void:
-	# [top image, bottom image, platform tint, light overlay, name]
+	# [platform tint, mood wash]
 	var themes := [
 		# QA-145 (v4.1, Worker U): L1 + L3 washes DEEPENED — the
 		# L1 level_1 sunset was a flat saturated orange field
@@ -306,12 +226,12 @@ func _build_skyfall_themes(map: Dictionary) -> void:
 		# cool, so the images mute to a calm terracotta (L1) and a
 		# calm slate blue (L3); the themes stay distinct and the
 		# platform tints are untouched (drawn above the wash).
-		[GameAssets.SF_TEX_LVL_2, GameAssets.SF_TEX_LVL_1, Color(0.95, 0.85, 0.70), Color(0.12, 0.10, 0.18, 0.42), "Twin Base Camp + Broken Cliffs"],
-		[GameAssets.SF_TEX_LVL_3, GameAssets.SF_TEX_LVL_3, Color(0.55, 0.55, 0.65), Color(0.0, 0.0, 0.10, 0.30), "Underground Tunnels"],
-		[GameAssets.SF_TEX_LVL_4, GameAssets.SF_TEX_LVL_4, Color(1.0, 0.80, 0.55), Color(0.06, 0.09, 0.20, 0.38), "Hanging Bridge"],
-		[GameAssets.SF_TEX_LVL_5, GameAssets.SF_TEX_LVL_5, Color(0.70, 0.85, 0.70), Color(0.05, 0.10, 0.20, 0.10), "Sniper Territory"],
-		[GameAssets.SF_TEX_LVL_6, GameAssets.SF_TEX_LVL_6, Color(0.75, 0.80, 0.90), Color(1.0, 0.60, 0.30, 0.07), "Mechanical Ascent"],
-		[GameAssets.SF_TEX_LVL_8, GameAssets.SF_TEX_LVL_7, Color(0.90, 0.95, 1.0), Color(0.10, 0.15, 0.35, 0.16), "The Last Stand + Flag Summit"],
+		[Color(0.95, 0.85, 0.70), Color(0.12, 0.10, 0.18, 0.42)],
+		[Color(0.55, 0.55, 0.65), Color(0.0, 0.0, 0.10, 0.30)],
+		[Color(1.0, 0.80, 0.55), Color(0.06, 0.09, 0.20, 0.38)],
+		[Color(0.70, 0.85, 0.70), Color(0.05, 0.10, 0.20, 0.10)],
+		[Color(0.75, 0.80, 0.90), Color(1.0, 0.60, 0.30, 0.07)],
+		[Color(0.90, 0.95, 1.0), Color(0.10, 0.15, 0.35, 0.16)],
 	]
 	for li in 6:
 		var lvl := li + 1
@@ -322,119 +242,26 @@ func _build_skyfall_themes(map: Dictionary) -> void:
 		# as you climb: the wash darkens and cools with height.
 		var wash := Polygon2D.new()
 		wash.polygon = PackedVector2Array([Vector2(0, y_top), Vector2(3400, y_top), Vector2(3400, y_top + 1800), Vector2(0, y_top + 1800)])
-		wash.color = th[3]
+		wash.color = th[1]
 		wash.z_index = -5
 		g.add_child(wash)
-		# MID: a level-specific silhouette (z -4) + the platform
-		# tint below. Silhouettes are code-drawn, muted, and never
-		# touch the routes.
-		_sf_build_level_silhouette(lvl, y_top)
+		# Keep the level mood wash only. Decorative silhouettes used to
+		# compete with player silhouettes and obscure route edges.
 	# NEAR: tint every platform's tile sprites in the level's colour.
 	for pr in map.get("platforms", []):
 		var prect: Rect2 = pr
-		var tint: Color = (themes[g._sf_level_of(prect.position.y + 24.0) - 1] as Array)[2]
+		var tint: Color = (themes[g._sf_level_of(prect.position.y + 24.0) - 1] as Array)[0]
 		for s in _sf_tile_sprites_at(prect):
 			(s as Sprite2D).modulate = tint
 
 
-func _sf_build_level_silhouette(lvl: int, y_top: float) -> void:
-	# One muted mid-ground shape per level, drawn in the level band.
-	# QA-132: only L1 keeps its silhouette (the cliff ridge — L1
-	# is untouched). L2-L6 silhouettes are DELETED (user: clean
-	# everything unnecessary): stalactites hung over the routes,
-	# rope curves and watchtowers read as structures, the L5 pipes
-	# were full-width bars that read as floors, and the L6 storm
-	# peaks crowded the summit. The per-level FAR backdrops +
-	# lighting wash stay (QA-124 themes), so each level still has
-	# its own look.
-	match lvl:
-		1: # Broken Cliffs: a jagged cliff ridge across the top half.
-			var ridge := Polygon2D.new()
-			var pts := PackedVector2Array([Vector2(0, y_top + 900)])
-			var seed := 777
-			var x := 0.0
-			while x < 3400.0: # QA-132: right boundary is 3400 now, not 3600
-				seed = (seed * 1103515245 + 12345) & 0x7fffffff
-				var w := 200.0 + float(seed % 260)
-				seed = (seed * 1103515245 + 12345) & 0x7fffffff
-				var h := 120.0 + float(seed % 220)
-				pts.append(Vector2(x, y_top + 900.0 - h))
-				pts.append(Vector2(minf(x + w, 3400.0), y_top + 900.0 - h))
-				x += w + 60.0
-			pts.append(Vector2(3400, y_top + 900))
-			ridge.polygon = pts
-			ridge.color = Color(0.32, 0.26, 0.20, 0.55)
-			ridge.z_index = -4
-			g.add_child(ridge)
-		_: # L2-L6: no mid silhouette (QA-132 clean-up).
-			pass
-
-
-# QA-129 (v3.11) — PER-LEVEL WEATHER / MOOD + AMBIENT LIFE. All
-# sprites are cheap transforms (no particles nodes, no shaders):
-# dust in Base Camp, drips in the Tunnels, the base-camp waving
-# flag, and storm rain + dark overlay (hidden until a storm).
-# QA-132: leaves, steam, snow, storm/mid clouds, birds, portals,
-# whirlpool and arcs are deleted (clean-up). Gust streaks stay
-# (storm telegraphs). Counts are capped so phones stay safe.
-
-
-# QA-129 (v3.11) — PER-LEVEL WEATHER / MOOD + AMBIENT LIFE. All
-# sprites are cheap transforms (no particles nodes, no shaders):
-# dust in Base Camp, drips in the Tunnels, the base-camp waving
-# flag, and storm rain + dark overlay (hidden until a storm).
-# QA-132: leaves, steam, snow, storm/mid clouds, birds, portals,
-# whirlpool and arcs are deleted (clean-up). Gust streaks stay
-# (storm telegraphs). Counts are capped so phones stay safe.
-func _build_skyfall_weather(map: Dictionary) -> void:
+# Gameplay cues only: the base pennant is a small landmark and the
+# moving gust streaks telegraph a temporary wind boost. Ambient dust,
+# drips, rain and screen-darkening overlays are omitted for clarity.
+func _build_skyfall_weather() -> void:
 	var w: Dictionary = {}
-	var dust: Array = []
-	for i in 4:
-		var d := Sprite2D.new()
-		d.texture = GameAssets.FX_TEX_DUST
-		d.position = Vector2(400.0 + float(i) * 800.0, 9900.0 + float(i % 2) * 500.0)
-		d.scale = Vector2(0.5, 0.5)
-		d.modulate = Color(1, 1, 1, 0.35)
-		d.z_index = -3
-		g.add_child(d)
-		dust.append({"node": d, "speed": 14.0 + float(i) * 5.0})
-	w["dust"] = dust
-	var drips: Array = []
-	for i in 4:
-		var d := Sprite2D.new()
-		d.texture = GameAssets.FX_TEX_RAIN
-		d.position = Vector2(500.0 + float(i) * 800.0, 7400.0 + float(i % 2) * 600.0)
-		d.scale = Vector2(0.35, 0.35)
-		d.modulate = Color(1, 1, 1, 0.4)
-		d.z_index = -3
-		g.add_child(d)
-		drips.append(d)
-	w["drips"] = drips
-	# QA-132: leaves (L3), steam (L5), snow (L6), storm clouds
-	# (L6) and mid clouds (L5) are DELETED (user: clean everything
-	# unnecessary). Dust (L1) and drips (L2) stay.
-	# Storm rain over the top two levels — hidden until a storm.
-	var rain: Array = []
-	for i in 8:
-		var r := Sprite2D.new()
-		r.texture = GameAssets.FX_TEX_RAIN
-		r.position = Vector2(200.0 + float(i) * 420.0, 200.0 + float(i % 4) * 500.0)
-		r.scale = Vector2(0.8, 0.8)
-		r.modulate = Color(1, 1, 1, 0.6)
-		r.z_index = 3
-		r.visible = false
-		g.add_child(r)
-		rain.append(r)
-	w["rain"] = rain
-	# Storm dark overlay over the top two levels (fades in with the storm).
-	var dark := Polygon2D.new()
-	dark.polygon = PackedVector2Array([Vector2(0, 0), Vector2(3400, 0), Vector2(3400, 3600), Vector2(0, 3600)])
-	dark.color = Color(0.05, 0.08, 0.20, 0.0)
-	dark.z_index = -5
-	g.add_child(dark)
-	w["storm_dark"] = dark
 	# Waving flag: base camp only (pennant skews with sin).
-	# QA-132: the L4 flag at (3000,3664) is DELETED (clean-up).
+	# The pennant gives the starting area a single, non-gameplay landmark.
 	var flags: Array = []
 	for fp in [Vector2(400, 10752)]:
 		var pole := Polygon2D.new()
@@ -450,16 +277,8 @@ func _build_skyfall_weather(map: Dictionary) -> void:
 		g.add_child(pen)
 		flags.append(pen)
 	w["flags"] = flags
-	# QA-132: the portal markers (1800,6100) + (1800,2050) are
-	# DELETED — big rotating discs with no collision and no
-	# teleport, they read as platforms you cannot land on. The
-	# grapple points at those exact spots STAY (gold ring + dot,
-	# drawn in _build_skyfall). The wind whirlpool (1800,6400)
-	# and the electric arcs by the gears are DELETED too.
-	# Gust streaks for the bridge wind gusts (hidden until a gust).
-	# QA-135 (v3.13): 5 streaks now — the first 3 cover the old
-	# L3 wind zone (y 6000-6800), the last 2 the new upper L3 zone
-	# (y 5400-6000).
+	# Gust streaks appear only during the short wind boost, so they
+	# communicate a gameplay change instead of adding constant clutter.
 	var gusts: Array = []
 	var gust_pos := [Vector2(600, 6200), Vector2(1500, 6500), Vector2(2400, 6200), Vector2(1500, 5600), Vector2(2100, 5750)]
 	for i in gust_pos.size():

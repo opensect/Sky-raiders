@@ -113,6 +113,12 @@ var sync_velocity: Vector2 = Vector2.ZERO
 # and the repl-sim keep working unchanged.
 var _move_snap_timer: float = 0.0
 var _move_snap_seq: int = 0 # per-snapshot sequence (out-of-order guard)
+var _server_snap_seq: int = 0 # host-authored replication sequence
+var _net_jump_pending: bool = false # preserve a one-tick jump edge until the next input packet
+var _net_last_input_at: float = 0.0
+var _net_jump_edge_pending: bool = false
+var _net_respawn_pending: bool = false
+var _net_server_death_at: float = 0.0
 var _last_snap_seq: int = -1 # newest snapshot sequence applied
 var _last_snap_receipt: float = 0.0 # QA-068: receipt time of the newest snapshot (gap detection)
 var _snap_resync: bool = false # QA-068: next render snaps (join / rejoin / long gap), set in receive_move_snapshot
@@ -819,6 +825,30 @@ func hit_confirm(dmg: int, pos: Vector2, lethal: bool) -> void:
 @rpc("any_peer")
 func give_pickup(kind: int) -> void:
 	return player_powerups.give_pickup(kind)
+
+
+@rpc("any_peer")
+func pickup_feedback(kind: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not is_local_player():
+		return
+	if kind not in [1, 2, 3, 4, 5, 6]:
+		return
+	_play_sound("pickup")
+
+
+@rpc("any_peer")
+func request_powerup_activation(idx: int, kind: int) -> void:
+	return player_powerups.request_powerup_activation(idx, kind)
+
+
+@rpc("any_peer")
+func sync_powerup_pickup(kind: int, stored: Array) -> void:
+	return player_powerups.sync_powerup_pickup(kind, stored)
+
+
+@rpc("any_peer")
+func powerup_activation_result(accepted: bool, kind: int, reason: String, state: Dictionary) -> void:
+	return player_powerups.powerup_activation_result(accepted, kind, reason, state)
 
 
 # QA-119 (v3.11): 6 kinds, 8-13 - Shield (8),

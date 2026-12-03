@@ -76,20 +76,19 @@ func _update_pickup_spawn(delta: float) -> void:
 	# pickup was collected/despawned; total active never exceeds the cap.
 	var spots: Array = g.MAPS[g.map_id]["pickups"]
 	var active_spots := {}
-	var weapon_active := 0
+	var normal_pickup_active := 0
 	for child in g.pickups_node.get_children():
 		active_spots[int(child.get("spot_index"))] = true
 		if int(child.get("kind")) <= 6:
-			weapon_active += 1
+			normal_pickup_active += 1
 	for i in spots.size():
 		if active_spots.has(i):
 			continue
 		var t = float(g._pickup_spot_timers.get(i, 0.0)) - delta
 		g._pickup_spot_timers[i] = t
-		# QA-112: the 3-active cap counts WEAPONS only — Skyfall
-		# power-ups (kind 8+) have their own cap (max 2), so a
-		# power-up on the field must never block a weapon spawn.
-		if t <= 0.0 and weapon_active < 3:
+		# Kinds 1-6 share the three-pickup cap; Skyfall power-ups
+		# (kind 8+) have a separate cap and cooldown.
+		if t <= 0.0 and normal_pickup_active < 3:
 			g._pickup_spot_timers[i] = 14.0
 			if i == 3:
 				# Centre spot: pinned Sniper/Rocket, alternating.
@@ -98,9 +97,19 @@ func _update_pickup_spawn(delta: float) -> void:
 			else:
 				var kinds := [1, 1, 2, 2, 5, 6]
 				_spawn_pickup_at(i, kinds[randi() % kinds.size()])
+			normal_pickup_active += 1
 
 
 func spawn_pickup_remote(pos: Vector2, pname: String, kind: int, spot_idx: int = -1) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
+	if pname.is_empty() or pname.length() > 64 or kind not in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
+		return
+	if g.pickups_node.get_child_count() >= 64:
+		return
 	if g.pickups_node.has_node(pname):
 		return
 	var p = g.PICKUP_SCENE.instantiate()

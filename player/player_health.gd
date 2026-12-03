@@ -26,12 +26,22 @@ func take_damage(amount: int, from_id: int) -> void:
 	var sender = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
+	if amount < 0 or amount > 250:
+		return
 	_apply_damage(amount, from_id, Vector2.ZERO, 0.0, -1)
 
 
 func take_hit(amount: int, from_id: int, dir: Vector2, knockback: float, event_id: int) -> void:
 	var sender = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
+		return
+	if amount < 0 or amount > 250:
+		return
+	if not is_finite(dir.x) or not is_finite(dir.y) or dir.length() > 1.5:
+		return
+	if not is_finite(knockback) or knockback < 0.0 or knockback > 500.0:
+		return
+	if event_id < -1 or event_id > 2147483647:
 		return
 	if event_id >= 0:
 		if p._seen_damage_ids.has(event_id):
@@ -79,6 +89,14 @@ func _apply_damage(amount: int, from_id: int, dir: Vector2, knockback: float, ev
 func take_explosion_damage(pos: Vector2, radius: float, damage: int, from_id: int, event_id: int = -1) -> void:
 	var sender = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
+	if not is_finite(radius) or radius < 0.0 or radius > 1000.0:
+		return
+	if damage < 0 or damage > 250:
+		return
+	if event_id < -1 or event_id > 2147483647:
 		return
 	if p.life_state != LifeState.ALIVE:
 		return
@@ -168,6 +186,9 @@ func _respawn() -> void:
 	p._reserve = p.RESERVE_DEFAULT.duplicate()
 	p.player_weapons._reset_mag_memory()
 	p.mag_ammo = int(p.WEAPONS[0]["mag"])
+	if p.multiplayer.is_server() and game != null and game.shooting_sync != null:
+		for weapon_id in p.WEAPONS.size():
+			game.shooting_sync.set_authoritative_magazine(p.peer_id, weapon_id, int(p._mag_memory[weapon_id]))
 	p.reloading = false
 	p.weapon_state = WeaponState.READY
 	p._reload_transfer = 0
@@ -210,6 +231,8 @@ func _respawn() -> void:
 		game0.consume_aim_fire_edge()
 	p.position = spot
 	p.velocity = Vector2.ZERO
+	if not p.multiplayer.is_server() and p.multiplayer.has_multiplayer_peer():
+		p._net_respawn_pending = true
 	p.player_sync._send_move_snapshot(true)
 	p._collision_shape.set_deferred("disabled", false)
 	p._update_gun_texture()

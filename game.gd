@@ -274,6 +274,7 @@ var _damage_event_seq: int = 0 # unique damage event ids (GAP-43)
 # (respawn takes 3 s, and the lock is also cleared on disconnect /
 # round reset). Server-only: only the host ever populates it.
 var _kill_credit_lock: Dictionary = {}
+var _ping_remote_last: Dictionary = {} # peer id -> server time of last accepted team ping
 const KILL_CREDIT_LOCK_MS: int = 1000
 var _barrels: Array = [] # {rect, sprite, shape, hp, alive} (GAP-64)
 var _bounce_pads: Array = [] # {rect, area, cooldowns{peer: t}} (GAP-66)
@@ -696,6 +697,9 @@ func try_barrel_hit(hit_pos: Vector2, dmg: int, owner_id: int) -> bool:
 
 @rpc("any_peer", "call_local")
 func barrel_destroyed_remote(idx: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	arena_builder.barrel_destroyed_remote(idx)
 
 
@@ -725,16 +729,29 @@ func _sf_trailing_team() -> int:
 
 @rpc("any_peer", "call_local")
 func sf_rock_remote(x: float) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(x) or absf(x) > 50000.0:
+		return
 	skyfall_hazards.sf_rock_remote(x)
 
 
 @rpc("any_peer", "call_local")
 func sf_mine_trigger_remote(idx: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	skyfall_hazards.sf_mine_trigger_remote(idx)
 
 
 @rpc("any_peer", "call_local")
 func sf_beacon_remote(pos: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
 	skyfall_dynamics._sf_build_beacon(pos)
 
 
@@ -748,6 +765,9 @@ func _sf_clear_strike_l4_marker() -> void:
 
 @rpc("any_peer", "call_local")
 func show_wind_tornado_fx(pos: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	skyfall_dynamics.show_wind_tornado_fx(pos)
 
 
@@ -803,6 +823,9 @@ func try_barricade_hit(hit_pos: Vector2, dmg: int) -> bool:
 
 @rpc("any_peer", "call_local")
 func sf_barricade_remote(idx: int, alive: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	skyfall_hazards.sf_barricade_remote(idx, alive)
 
 
@@ -873,6 +896,11 @@ var _sf_event_label: Label # QA-114 (v3.9): random-event / storm line under the 
 
 @rpc("any_peer")
 func version_mismatch_remote(text: String) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if text.length() > 240:
+		return
 	_show_error(text)
 
 
@@ -935,6 +963,9 @@ func _on_rematch_pressed() -> void:
 
 @rpc("any_peer", "call_local")
 func rematch_remote() -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	get_tree().paused = false
 	# QA-060: the reload is synchronous — the rest of THIS frame's
 	# _process would otherwise keep running on this (now tree-less)
@@ -1447,6 +1478,40 @@ func _on_ping_pressed() -> void:
 
 @rpc("any_peer", "call_local")
 func ping_remote(pos: Vector2, team: int, pname: String) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
+	if sender > 1:
+		# Peer pings are requests, not broadcasts. Bind them to the sender's
+		# live player, team, position and cooldown, then relay host-authored
+		# data to the rest of the room.
+		if not multiplayer.is_server():
+			return
+		var actor = players_node.get_node_or_null(str(sender))
+		if actor == null or not actor.alive or int(actor.team) not in [0, 1]:
+			return
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_ping_remote_last.get(sender, -100.0)) < 3.0:
+			return
+		_ping_remote_last[sender] = now
+		pos = actor.global_position
+		team = int(actor.team)
+		pname = String(actor.player_name).substr(0, 24)
+		for peer_id in multiplayer.get_peers():
+			if int(peer_id) != sender:
+				rpc_id(int(peer_id), "ping_remote", pos, team, pname)
+	elif sender != 0 and sender != 1:
+		return
+	if sender == 1 and multiplayer.is_server():
+		return
+	if sender == 0 and multiplayer.is_server() and multiplayer.has_multiplayer_peer():
+		var host_id := multiplayer.get_unique_id()
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_ping_remote_last.get(host_id, -100.0)) < 3.0:
+			return
+		_ping_remote_last[host_id] = now
+		for peer_id in multiplayer.get_peers():
+			rpc_id(int(peer_id), "ping_remote", pos, team, pname)
 	game_touch.ping_remote(pos, team, pname)
 
 
@@ -1632,11 +1697,17 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 
 @rpc("any_peer")
 func spawn_player_remote(data: Dictionary) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	game_spawn.spawn_player_remote(data)
 
 
 @rpc("any_peer")
 func despawn_player_remote(pid: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	game_spawn.despawn_player_remote(pid)
 
 
@@ -1647,6 +1718,11 @@ func request_player_list() -> void:
 
 @rpc("any_peer")
 func player_list_remote(players: Array) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if players.size() > MAX_PLAYERS:
+		return
 	game_spawn.player_list_remote(players)
 
 
@@ -1675,6 +1751,15 @@ func on_pickup_gone(spot_idx: int) -> void:
 
 @rpc("any_peer", "call_local")
 func spawn_pickup_remote(pos: Vector2, pname: String, kind: int, spot_idx: int = -1) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
+	if pname.is_empty() or pname.length() > 64 or kind not in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
+		return
+	if pickups_node.get_child_count() >= 64:
+		return
 	game_pickups.spawn_pickup_remote(pos, pname, kind, spot_idx)
 
 
@@ -1696,11 +1781,21 @@ func _sf_validate_powerup_target(activator: Node2D, target: Node2D, kind: int = 
 
 @rpc("any_peer", "call_local")
 func show_thunder_strike_fx(pos: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
 	skyfall_helpers.show_thunder_strike_fx(pos)
 
 
 @rpc("any_peer", "call_local")
 func show_thunder_trap_telegraph(pos: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
+		return
 	# QA-143 ITEM 11: the L5 trap's 0.6 s warning, drawn on every
 	# peer (the host RPCs it when the trap arms).
 	skyfall_dynamics.show_thunder_trap_telegraph(pos)

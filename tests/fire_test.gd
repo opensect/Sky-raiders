@@ -631,10 +631,12 @@ func _ft_c_mp_sync() -> Array:
 	# Server-side validation (host = this process): a first shot is
 	# accepted, an immediate second is too fast, an empty magazine
 	# is rejected.
-	var v1: bool = g.shooting_sync.validate_shot(99, 0, 30)
-	var v2: bool = g.shooting_sync.validate_shot(99, 0, 30)
-	var v3: bool = g.shooting_sync.validate_shot(98, 0, 0)
-	var ok: bool = v1 and not v2 and not v3
+	var v1: bool = g.shooting_sync.validate_shot(99, 0, 30, 100)
+	var v2: bool = g.shooting_sync.validate_shot(99, 0, 30, 110)
+	var v3: bool = g.shooting_sync.validate_shot(98, 0, 0, 120)
+	var v4: bool = g.shooting_sync.validate_shot(99, 0, 30, 100)
+	var v5: bool = g.shooting_sync.validate_shot(99, 0, 30, 101)
+	var ok: bool = v1 and not v2 and not v3 and not v4 and v5
 	g.shooting_sync.reset_peer(99)
 	g.shooting_sync.reset_peer(98)
 	return [ok, "validate: first=%s second-too-fast=%s empty-mag=%s" % [v1, v2, v3]]

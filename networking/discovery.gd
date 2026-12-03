@@ -197,15 +197,34 @@ static func parse_room_packet(text: String, from_ip: String) -> Dictionary:
 		return {}
 	if parts[0] != DISCOVERY_MAGIC or parts[1] != str(PACKET_VERSION):
 		return {}
+	# Broadcast discovery is unauthenticated input from the local network.
+	# Reject malformed or impossible room records before they reach the UI
+	# or become a join target.
+	for i in [4, 5, 6, 7, 9]:
+		if not parts[i].is_valid_int():
+			return {}
+	var players := int(parts[4])
+	var max_players := int(parts[5])
+	var map_id := int(parts[6])
+	var mode := int(parts[7])
+	var port := int(parts[9])
+	if players < 0 or max_players < 2 or max_players > 12 or players > max_players:
+		return {}
+	if map_id < 0 or map_id >= MapData.MAPS.size() or mode < 0 or mode > 4:
+		return {}
+	if port < 1 or port > 65535 or parts[8] not in ["lobby", "playing"] or parts[10] not in ["0", "1"]:
+		return {}
+	if parts[2].length() > 24 or parts[3].length() > 24:
+		return {}
 	return {
 		"ip": from_ip,
 		"room_name": parts[2],
 		"host_name": parts[3],
-		"players": int(parts[4]),
-		"max_players": int(parts[5]),
-		"map_id": int(parts[6]),
-		"mode": int(parts[7]),
+		"players": players,
+		"max_players": max_players,
+		"map_id": map_id,
+		"mode": mode,
 		"status": parts[8],
-		"port": int(parts[9]),
+		"port": port,
 		"private": parts[10] == "1",
 	}

@@ -204,12 +204,16 @@ func _on_body_entered(body: Node2D) -> void:
 			if body.get_multiplayer_authority() == multiplayer.get_unique_id():
 				body.give_pickup(kind)
 			elif multiplayer.get_peers().has(body.get_multiplayer_authority()):
-				# QA-032: the peer may have disconnected a split-second
-				# before touching the pickup (their puppet still
-				# overlaps the area on the host) - an RPC to a gone
-				# peer only logs an engine error, so skip it, exactly
-				# as bullet.gd / game.gd do for damage RPCs.
-				body.rpc_id(body.get_multiplayer_authority(), "give_pickup", kind)
+				# Apply every grant to the host's player copy first. Owner
+				# snapshots only carry input, so remote weapon/ammo/grenade
+				# inventory must be updated by the host as well.
+				if kind >= 8 and kind <= 13:
+					body.player_powerups.apply_powerup(kind, false)
+					body.rpc_id(body.get_multiplayer_authority(), "sync_powerup_pickup", kind, body.stored_boosts.duplicate())
+				else:
+					body.player_powerups.give_pickup(kind, false)
+					body.player_sync.send_authoritative_snapshot()
+					body.rpc_id(body.get_multiplayer_authority(), "pickup_feedback", kind)
 			# QA-092: the grab sparkles on every peer - despawn(true)
 			# carries the grab through the same RPC as the expiry.
 			rpc("despawn", true)
@@ -217,6 +221,9 @@ func _on_body_entered(body: Node2D) -> void:
 
 @rpc("any_peer", "call_local")
 func despawn(grabbed: bool = false) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	# QA-092: a grabbed pickup sparkles where it was taken (every
 	# peer sees it - despawn runs call_local). An expired pickup
 	# (grabbed=false) just vanishes, as before.

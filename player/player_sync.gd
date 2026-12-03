@@ -9,6 +9,8 @@ extends RefCounted
 
 
 var p # the owner (player/player.gd)
+var _server_snapshot_tokens: float = 8.0
+var _server_snapshot_last_refill: float = 0.0
 
 
 func _init(owner) -> void:
@@ -27,20 +29,11 @@ func _init(owner) -> void:
 # identical on every peer - the same reason spawn_bullet /
 # spawn_grenade / spawn_player_remote all arrive on real phones.
 #
-# _send_move_snapshot runs on the OWNER only, at the spec's snapshot
-# rate (PhysicsConfig.SNAPSHOT_INTERVAL = 0.033 s, 30/s, spec §21.F),
-# and carries position + velocity + aim + facing + the visible state
-# the synchronizer used to carry (weapon, health, kills, deaths,
-# alive, fuel, life state, ammo, grenades, accuracy counters) - damage
-# RPCs (take_hit / take_damage) go only to the victim's owning peer,
-# and weapon switches / reloads are local-only writes, so without this
-# payload the remote copies would show stale health, kills, weapons
-# and ammo too. Combat stays host-authoritative: snapshots only RELAY
-# values the host already decided via its RPCs; nothing here lets a
-# client award itself damage, kills or pickups.
-# One owner for the remote player's visible position: the snapshot
-# buffer, consumed by the remote branch's _interp_position. No second
-# channel touches position any more.
+# The owner sends bounded movement/action intents at the snapshot rate
+# (PhysicsConfig.SNAPSHOT_INTERVAL = 0.033 s, 30/s). The host simulates
+# remote movement and sends the resulting position plus host-owned
+# gameplay state to every peer. Clients never author health, ammo,
+# inventory, fuel, or position in this stream.
 func _send_move_snapshot(force: bool = false) -> void:
 	if not p.is_local_player():
 		return
@@ -60,40 +53,84 @@ func _send_move_snapshot(force: bool = false) -> void:
 	# spacing jitter in the buffer. "prot" lets the host's copy know
 	# a remote victim is spawn-protected, so a lethal-looking hit
 	# during protection is never credited as a kill (QA-069).
-	p.rpc("receive_move_snapshot", {
-		"seq": p._move_snap_seq, "st": Time.get_ticks_msec() / 1000.0,
-		"prot": 1 if p._spawn_protect_timer > 0.0 else 0,
-		"id": p.peer_id, # QA-073: player ID in every packet (spec §1) - was only implied by sender/node path
-		"jet": 1 if p._jetpacking else 0, "fire": 1 if p._want_fire else 0, # QA-073: jetpack + firing state (spec §5)
-		"rel": 1 if p.reloading else 0, "air": 1 if not p.is_on_floor() else 0, # QA-073: reload + airborne state (spec §5)
-		"p": p.position, "v": p.velocity,
-		"aim": p.aim_angle, "face": p.facing, "wpn": p.weapon,
-		"hp": p.health, "k": p.kills, "d": p.deaths, "al": p.alive,
-		"fuel": p.fuel, "ls": p.life_state, "mag": p.mag_ammo,
-		"gr": p.grenades, "sf": p._shots_fired, "sh": p._shots_hit,
-		# QA-112: Skyfall power-up state. "sh" is already taken by
-		# _shots_hit, so the shield timer rides as "shd", and the
-		# speed timer as "spd" (not "sp" - kept distinct on purpose).
-		"shd": p.shield_timer, "spd": p.speed_timer,
-		"inv": p.invisibility_timer, "jb": p.jetpack_boost_timer,
-		"ab": p.active_boost_kind, "cf": p.carrying_flag,
-		"sb": p.stored_boosts,
-	})
+	var stamp := Time.get_ticks_msec() / 1000.0
+	var payload: Dictionary
+	if p.multiplayer.is_server():
+		payload = _build_state_snapshot(p._move_snap_seq, stamp)
+	else:
+		# Client packets carry movement intent. Position, velocity and fuel
+		# are deliberately omitted; the host simulates those from its own
+		# collision world and sends the resulting state back to everyone.
+		# Privileged gameplay state (health, life, ammo, grenades, kills,
+		# deaths and power-ups) is also omitted: clients must never use
+		# movement snapshots to overwrite host-owned state.
+		payload = {
+			"seq": p._move_snap_seq, "st": stamp, "id": p.peer_id,
+			"mx": p._move_axis, "my": p._move_stick_y,
+			"jh": p._jump_held, "jp": p._net_jump_pending,
+			"ff": p._fast_fall, "aim": p.aim_angle, "face": p.facing,
+			"resp": p._net_respawn_pending,
+			"fire": p._want_fire, "rel": p.reloading,
+			"wpn": p.weapon,
+		}
+	p.rpc("receive_move_snapshot", payload)
+	p._net_jump_pending = false
+	p._net_respawn_pending = false
 	if force:
 		# A forced send (respawn / stuck-recovery / score change)
 		# already went out - do not send again on the next tick.
 		p._move_snap_timer = 0.0
 
 
-func receive_move_snapshot(snap: Dictionary) -> void:
-	# Accept only the owner's snapshots (sender 0 = a direct local
-	# call in the sim / tests, where there is no sender). A snapshot
-	# for our OWN player is ignored - the local branch owns the local
-	# position and must never be overwritten by a stale echo.
-	var sender = p.multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != p.peer_id:
+func _build_state_snapshot(seq: int, stamp: float) -> Dictionary:
+	return {
+		"seq": seq, "st": stamp,
+		"prot": 1 if p._spawn_protect_timer > 0.0 else 0,
+		"id": p.peer_id,
+		"jet": 1 if p._jetpacking else 0, "fire": 1 if p._want_fire else 0,
+		"rel": 1 if p.reloading else 0, "air": 1 if not p.is_on_floor() else 0,
+		"p": p.position, "v": p.velocity,
+		"aim": p.aim_angle, "face": p.facing, "wpn": p.weapon,
+		"hp": p.health, "k": p.kills, "d": p.deaths, "al": p.alive,
+		"fuel": p.fuel, "ls": p.life_state, "mag": p.mag_ammo,
+		"gr": p.grenades, "sf": p._shots_fired, "sh": p._shots_hit,
+		"shd": p.shield_timer, "spd": p.speed_timer,
+		"inv": p.invisibility_timer, "jb": p.jetpack_boost_timer,
+		"ab": p.active_boost_kind, "cf": p.carrying_flag,
+		"sb": p.stored_boosts.duplicate(),
+		"own": p._owned_extra.duplicate(),
+		"res": p._reserve.duplicate(),
+		"mm": p._mag_memory.duplicate(),
+	}
+
+
+func send_authoritative_snapshot() -> void:
+	if not p.multiplayer.is_server() or not p.multiplayer.has_multiplayer_peer():
 		return
-	if p.is_local_player():
+	if p.multiplayer.get_peers().is_empty():
+		return
+	p._server_snap_seq += 1
+	var payload := _build_state_snapshot(p._server_snap_seq, Time.get_ticks_msec() / 1000.0)
+	for peer_id in p.multiplayer.get_peers():
+		p.rpc_id(int(peer_id), "receive_move_snapshot", payload)
+
+
+func receive_move_snapshot(snap: Dictionary) -> void:
+	if snap.size() > 40:
+		return
+	# The host accepts owner input only; clients accept state only from
+	# the host. Sender 0 is reserved for direct local harness calls.
+	var sender := p.multiplayer.get_remote_sender_id()
+	if sender != 0:
+		if p.multiplayer.is_server():
+			if sender != p.peer_id:
+				return
+		else:
+			# Clients accept only host-relayed state. Direct client broadcasts
+			# are ignored, preventing peers from bypassing host validation.
+			if sender != 1:
+				return
+	if p.is_local_player() and (p.multiplayer.is_server() or sender != 1):
 		return
 	# QA-073: the packet carries its player ID (spec §1). An id of 0
 	# means "unspecified" (hand-built / old dicts, and the repl-sim) -
@@ -102,6 +139,57 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	var snap_id := int(snap.get("id", 0))
 	if snap_id != 0 and snap_id != p.peer_id:
 		return
+	var pos_value = snap.get("p", p.position)
+	var vel_value = snap.get("v", Vector2.ZERO)
+	var aim_value = snap.get("aim", p.aim_angle)
+	if typeof(pos_value) != TYPE_VECTOR2 or typeof(vel_value) != TYPE_VECTOR2:
+		return
+	if typeof(aim_value) not in [TYPE_INT, TYPE_FLOAT]:
+		return
+	var packet_pos: Vector2 = pos_value
+	var packet_vel: Vector2 = vel_value
+	var packet_aim := float(aim_value)
+	if not is_finite(packet_pos.x) or not is_finite(packet_pos.y):
+		return
+	if not is_finite(packet_vel.x) or not is_finite(packet_vel.y) or not is_finite(packet_aim):
+		return
+	if packet_pos.length() > 50000.0 or packet_vel.length() > 10000.0:
+		return
+	if p.multiplayer.is_server() and sender > 0 and not _consume_server_snapshot_token():
+		return
+	var sb_value = snap.get("sb", p.stored_boosts)
+	if typeof(sb_value) != TYPE_ARRAY or sb_value.size() > 3:
+		return
+	var owned_value = snap.get("own", p._owned_extra)
+	if typeof(owned_value) != TYPE_ARRAY or owned_value.size() > 1:
+		return
+	var owned_extra: Array = []
+	for value in owned_value:
+		if typeof(value) != TYPE_INT or value < 1 or value > 4 or owned_extra.has(value):
+			return
+		owned_extra.append(value)
+	var reserve_value = snap.get("res", p._reserve)
+	if typeof(reserve_value) != TYPE_DICTIONARY or reserve_value.size() != p.RESERVE_DEFAULT.size():
+		return
+	var reserve: Dictionary = {}
+	for weapon_id in p.RESERVE_DEFAULT:
+		var reserve_amount = reserve_value.get(weapon_id)
+		if typeof(reserve_amount) != TYPE_INT:
+			return
+		var reserve_cap := int(p.RESERVE_DEFAULT[weapon_id])
+		if (reserve_cap == -1 and reserve_amount != -1) or (reserve_cap >= 0 and (reserve_amount < 0 or reserve_amount > reserve_cap)):
+			return
+		reserve[weapon_id] = reserve_amount
+	var memory_value = snap.get("mm", p._mag_memory)
+	if typeof(memory_value) != TYPE_DICTIONARY or memory_value.size() != p.WEAPONS.size():
+		return
+	var mag_memory: Dictionary = {}
+	for weapon_id in p.WEAPONS.size():
+		var memory_amount = memory_value.get(weapon_id)
+		var mag_cap := int(p.WEAPONS[weapon_id].get("mag", 0))
+		if typeof(memory_amount) != TYPE_INT or memory_amount < 0 or memory_amount > mag_cap:
+			return
+		mag_memory[weapon_id] = memory_amount
 	var seq := int(snap.get("seq", 0))
 	# QA-073: count delivery faults before dropping. Unreliable RPCs
 	# can arrive out of order or twice: only a newer sequence may
@@ -128,12 +216,23 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 		p._net_ups = float(p._net_ups_count) / (now - p._net_ups_window_start)
 		p._net_ups_count = 0
 		p._net_ups_window_start = now
-	var pos: Vector2 = snap.get("p", p.position)
-	var vel: Vector2 = snap.get("v", Vector2.ZERO)
+	if p.multiplayer.is_server() and sender > 0:
+		_accept_owner_input(snap, sender, packet_aim, now)
+		return
+	var pos: Vector2 = packet_pos
+	var vel: Vector2 = packet_vel
+	if p.multiplayer.is_server() and sender > 0:
+		var game = p.get_game_node()
+		if game != null:
+			var snapshot_weapon := int(snap.get("wpn", p.weapon))
+			var snapshot_mag := int(snap.get("mag", p.mag_ammo))
+			var snapshot_reloading := bool(int(snap.get("rel", 1 if p._remote_reloading else 0)))
+			game.shooting_sync.observe_player_snapshot(sender, snapshot_weapon, snapshot_mag, snapshot_reloading)
 	p.sync_position = pos
 	p.sync_velocity = vel
-	p.aim_angle = float(snap.get("aim", p.aim_angle))
-	p.facing = int(snap.get("face", p.facing))
+	p.aim_angle = wrapf(packet_aim, -PI, PI)
+	var packet_facing := int(snap.get("face", p.facing))
+	p.facing = -1 if packet_facing < 0 else 1
 	# QA-073: synced gameplay state (spec §5) - jetpack, firing,
 	# reload, airborne. Old dicts without these keys keep the
 	# previous values (get with the current value as default).
@@ -154,28 +253,34 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	# per-weapon flash_t in _show_muzzle instead.
 	if p._remote_firing:
 		p._muzzle_timer = maxf(p._muzzle_timer, 0.25)
-	p.health = int(snap.get("hp", p.health))
-	p.kills = int(snap.get("k", p.kills))
-	p.deaths = int(snap.get("d", p.deaths))
+	p.health = clampi(int(snap.get("hp", p.health)), 0, 100)
+	p.kills = clampi(int(snap.get("k", p.kills)), 0, 1000000)
+	p.deaths = clampi(int(snap.get("d", p.deaths)), 0, 1000000)
 	p.alive = bool(snap.get("al", p.alive))
-	p.fuel = float(snap.get("fuel", p.fuel))
-	p.life_state = int(snap.get("ls", p.life_state))
-	p.mag_ammo = int(snap.get("mag", p.mag_ammo))
-	p.grenades = int(snap.get("gr", p.grenades))
-	p._shots_fired = int(snap.get("sf", p._shots_fired))
-	p._shots_hit = int(snap.get("sh", p._shots_hit))
+	p.fuel = clampf(float(snap.get("fuel", p.fuel)), 0.0, p.FUEL_MAX)
+	p.life_state = clampi(int(snap.get("ls", p.life_state)), 0, 3)
+	var ammo_weapon := clampi(int(snap.get("wpn", p.weapon)), 0, p.WEAPONS.size() - 1)
+	p.mag_ammo = clampi(int(snap.get("mag", p.mag_ammo)), 0, int(p.WEAPONS[ammo_weapon]["mag"]))
+	p.grenades = clampi(int(snap.get("gr", p.grenades)), 0, 4)
+	p._owned_extra = owned_extra
+	p._reserve = reserve
+	p._mag_memory = mag_memory
+	p._shots_fired = clampi(int(snap.get("sf", p._shots_fired)), 0, 1000000)
+	p._shots_hit = clampi(int(snap.get("sh", p._shots_hit)), 0, p._shots_fired)
 	# QA-112: Skyfall power-up state (old dicts without these keys
 	# keep the current values, same as the other synced fields).
-	p.shield_timer = float(snap.get("shd", p.shield_timer))
-	p.speed_timer = float(snap.get("spd", p.speed_timer))
-	p.invisibility_timer = float(snap.get("inv", p.invisibility_timer))
-	p.jetpack_boost_timer = float(snap.get("jb", p.jetpack_boost_timer))
-	p.active_boost_kind = int(snap.get("ab", p.active_boost_kind))
+	p.shield_timer = clampf(float(snap.get("shd", p.shield_timer)), 0.0, 7.0)
+	p.speed_timer = clampf(float(snap.get("spd", p.speed_timer)), 0.0, 8.0)
+	p.invisibility_timer = clampf(float(snap.get("inv", p.invisibility_timer)), 0.0, 10.0)
+	p.jetpack_boost_timer = clampf(float(snap.get("jb", p.jetpack_boost_timer)), 0.0, 15.0)
+	p.active_boost_kind = clampi(int(snap.get("ab", p.active_boost_kind)), 0, 13)
 	p.carrying_flag = int(snap.get("cf", p.carrying_flag))
-	var sb: Array = snap.get("sb", p.stored_boosts)
+	var sb: Array = sb_value
 	p.stored_boosts.clear()
 	for v in sb:
-		p.stored_boosts.append(int(v))
+		var boost_kind := int(v)
+		if boost_kind in [8, 9, 10, 11, 12, 13] and not p.stored_boosts.has(boost_kind):
+			p.stored_boosts.append(boost_kind)
 	# Feed the interpolation buffer. QA-068: each entry is stamped
 	# with the SENDER's clock ("st", sent in the snapshot), NOT the
 	# receipt time - the two phones' clocks are never compared (they
@@ -220,6 +325,9 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	p._prev_snap_receipt_t = now
 	if int(snap.get("prot", 0)) == 1:
 		p._spawn_protect_timer = p.SPAWN_PROTECTION
+	if p.is_local_player():
+		p.player_sync.apply_authoritative_correction(pos, vel, seq)
+		return
 	# QA-068: a snapshot arriving after a long silence (>0.5 s) or
 	# into an empty buffer is a re-placement (join / rejoin / long
 	# loss burst), not steady motion - the remote branch snaps to
@@ -236,6 +344,68 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 		p._snapshots.pop_front()
 	while p._snapshots.size() > 1 and newest_t - float((p._snapshots[0] as Dictionary)["t"]) > 1.0:
 		p._snapshots.pop_front()
+
+
+func _accept_owner_input(snap: Dictionary, sender: int, packet_aim: float, now: float) -> void:
+	if bool(snap.get("resp", false)):
+		var game = p.get_game_node()
+		var mode := int(game.game_mode) if game != null else 0
+		if p.alive or mode == 2 or mode == 3 or now - p._net_server_death_at < 2.5:
+			return
+		p.player_health._respawn()
+		p._net_last_input_at = now
+		p._net_respawn_pending = false
+		p.player_sync.send_authoritative_snapshot()
+		return
+	var mx := float(snap.get("mx", 0.0))
+	var my := float(snap.get("my", 0.0))
+	if not is_finite(mx) or not is_finite(my) or absf(mx) > 1.05 or absf(my) > 1.05:
+		return
+	p._move_axis = clampf(mx, -1.0, 1.0)
+	p._move_mag = absf(p._move_axis)
+	p._move_stick_y = clampf(my, -1.0, 1.0)
+	p._jump_held = bool(snap.get("jh", false))
+	p._net_jump_edge_pending = p._net_jump_edge_pending or bool(snap.get("jp", false))
+	p._fast_fall = bool(snap.get("ff", false))
+	p._aiming = true
+	p.aim_angle = wrapf(packet_aim, -PI, PI)
+	var face_value := int(snap.get("face", p.facing))
+	p.facing = -1 if face_value < 0 else 1
+	p._remote_firing = bool(snap.get("fire", false))
+	p._net_last_input_at = now
+	var game = p.get_game_node()
+	if bool(snap.get("rel", false)):
+		p.player_weapons.start_reload()
+	var requested_weapon := int(snap.get("wpn", p.weapon))
+	if requested_weapon >= 0 and requested_weapon < p.WEAPONS.size() and requested_weapon in p.player_weapons.owned_weapons():
+		if requested_weapon != p.weapon:
+			var reloading_weapon := p.weapon
+			var was_reloading := p.reloading
+			p._mag_memory[p.weapon] = p.mag_ammo
+			p.player_weapons._refund_reload()
+			p.weapon = requested_weapon
+			p.mag_ammo = int(p._mag_memory.get(requested_weapon, int(p.WEAPONS[requested_weapon]["mag"])))
+			p.reloading = false
+			p.weapon_state = 0
+			if was_reloading and game != null:
+				game.shooting_sync.cancel_reload(sender, reloading_weapon)
+	if game != null:
+		game.shooting_sync.observe_player_snapshot(sender, p.weapon, p.mag_ammo, p.reloading)
+	if int(snap.get("prot", 0)) == 1:
+		p._spawn_protect_timer = p.SPAWN_PROTECTION
+
+
+func _consume_server_snapshot_token() -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _server_snapshot_last_refill <= 0.0:
+		_server_snapshot_last_refill = now
+	var elapsed := maxf(0.0, now - _server_snapshot_last_refill)
+	_server_snapshot_tokens = minf(8.0, _server_snapshot_tokens + elapsed * 45.0)
+	_server_snapshot_last_refill = now
+	if _server_snapshot_tokens < 1.0:
+		return false
+	_server_snapshot_tokens -= 1.0
+	return true
 
 
 # QA-073: reconciliation against authoritative state (spec §4).

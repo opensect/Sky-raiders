@@ -11,13 +11,21 @@ The source asset pack's [asset audit](assets/skyfall/ASSET_AUDIT.md) was origina
 | Area | Existing behavior | Redesign decision |
 |---|---|---|
 | Shape and size | Tall, narrow climb; six 1800 px bands | Preserve the tower silhouette; retain 3400 × 10800 bounds |
-| Flow | Base is dense; upper stages have long 280–300 px gaps and center-heavy transitions | Add 33 short route supports, bringing the static platform count from 55 to 88; 140–150 px midpoint steps make carrier progress and recovery more deliberate |
+| Flow | Base is dense; upper stages have long 280–300 px gaps and center-heavy transitions | Add 35 route supports, bringing the static platform count from 55 to 90; 140–150 px midpoint steps and paired L1→L2 side entries make carrier progress and recovery more deliberate |
 | Connectivity | Grapples, ladders, six lifts, wind lanes, and side ledges exist, but the carrier cannot use jetpack and some stages rely heavily on special movement | Give every climb band intermediate foot routes and lateral alternatives; keep movement tools as shortcuts and skill expression |
 | Combat hotspots | Base, tunnel boundary, wind bridge, L4 bridge, L5 lava/mech section, and summit | Keep six distinct engagement bands; add intermediate ledges to create more cross-route skirmishes without creating one continuous firing lane |
 | Downtime and circulation | 300 px rises can stall a flag carrier; upper checkpoints are sparse | Checkpoints now cover base and L2–L6; respawning teams re-enter closer to active objective lanes |
-| Empty/dead space | Wide gaps between old upper platforms make some cross-level sightlines feel disconnected | New ledges are staggered and route-colored; no full-width firing deck is added |
+| Empty/dead space | Wide gaps between old upper platforms make some cross-level sightlines feel disconnected | New ledges are staggered; no full-width firing deck is added |
 
 The shape provides quick vertical re-entry, but CTF carrier movement previously had avoidable dead time. The added route platforms reduce isolated jumps while retaining open gaps, hazards, and exposure that defenders can contest.
+
+### Skyfall visual cleanup and message checks
+
+- Removed drifting cloud blobs, waterfall streaks, the decorative helicopter, the full-map lightning wash, ambient dust/drips, storm rain/dimming, and per-platform color strips. The level washes and material tints remain; gust streaks appear only while their gameplay wind boost is active.
+- Added paired west/east entry ledges at y=8914. The existing west and east L1 steps feed these separately, and each can continue to the wide L2 boundary deck at y=8764.
+- Bounded kill-feed and CTF-feed entries to the viewport with at most two wrapped lines. Newest feed entries now appear at the top. The centered notification band is reserved below the top status stack; CTF/event labels trim long text instead of running off-screen. Feed chips hide while a join/respawn message is active, so both messages stay legible.
+- Updated the Skyfall feature checks for 90 platforms, both L1/L2 entry ledges, and the removed decorative nodes while preserving the five temporary wind telegraphs.
+- Runtime visual verification remains outstanding because no Godot executable is available in this environment; source checks can confirm layout constraints and references but cannot certify rendering on device sizes.
 
 ## 2. Gameplay problems addressed
 
@@ -27,7 +35,7 @@ The shape provides quick vertical re-entry, but CTF carrier movement previously 
 - The L5 east elevator sweep intersected the newly added east mid-step. The elevator track moved to the far east edge, with the ledge retained as a foot route.
 - Four ladder mechanics had absent or mismatched visual art. Matching 96 × 384 ladder art is now placed at each climb; ladder collision lengths align with the art.
 - The decorative spike prop at L1 implied a damaging hazard without matching gameplay. It is removed.
-- The full level strips used as backgrounds contained baked-in text, drawn platforms, and sight lines that did not match live colliders. They are no longer rendered as gameplay backdrops; per-level color washes, platform tints, the base silhouette, and the existing dusk gradient preserve theme while restoring collision readability.
+- The full level strips used as backgrounds contained baked-in text, drawn platforms, and sight lines that did not match live colliders. They are no longer loaded as gameplay backdrops; per-level color washes, platform tints, and the dusk gradient preserve theme while restoring collision readability.
 
 ## 3. Movement problems and improvements
 
@@ -82,8 +90,8 @@ Do not upscale every texture to 1024 just to meet generic size targets. These as
 ## 9. Performance optimization suggestions
 
 - Retaining authored sprite sizes avoids wasted texture memory; do not load both individual power-up icons and the equivalent sheet.
-- Removing twelve full-width level-strip sprites avoids duplicate drawn geometry and reduces overdraw; the existing per-level wash/tint system stays inexpensive.
-- Keep platform tile reuse and the existing shared texture resources. Profile node counts after the added 33 platforms; each platform adds collision and art nodes, so batching repeated route trim is a later optimization if device profiling finds a bottleneck.
+- Removing unused level-strip texture preloads and ambient particle effects reduces background work; the existing per-level wash/tint system stays inexpensive.
+- Keep platform tile reuse and the existing shared texture resources. Profile node counts after the added 35 route supports; each platform adds collision and art nodes, so batching repeated route trim is a later optimization if device profiling finds a bottleneck.
 - Avoid per-frame allocations in hazard/mover updates; continue updating existing nodes.
 - Revisit texture import filtering/compression on mobile targets after an actual export profile.
 

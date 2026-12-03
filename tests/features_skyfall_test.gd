@@ -11,9 +11,10 @@ extends RefCounted
 var g # the owner (game.gd)
 
 var _ft_sf_hp0: float = 0.0 # FT-SF-OPP-SHIELD-STORM: health before the storm
-var _ft_sf_heli_x0: float = 0.0 # FT-SF-SCENERY: helicopter x before the wait
 var _ft_sf_wind_x0: float = 0.0 # FT-SF-TRAP-WIND-L3: player x before the wait
 var _ft_sf_path_kind: int = 0 # FT-SF-PATH-*: the kind under test (8-13)
+var _ft_sf_activation_mismatch_rejected := false
+var _ft_sf_normal_pickup_peak: int = 0
 
 
 func _init(owner) -> void:
@@ -39,7 +40,18 @@ func _ft_sf_c_mode() -> Array:
 func _ft_sf_c_map() -> Array:
 	var m: Dictionary = g.MAPS[g.map_id]
 	var ok := int(m.get("size", Vector2.ZERO).x) == 3400 and int(m.get("size", Vector2.ZERO).y) == 10800
-	ok = ok and (m.get("platforms", []) as Array).size() == 88
+	ok = ok and (m.get("platforms", []) as Array).size() == 90
+	var platforms: Array = m.get("platforms", [])
+	ok = ok and platforms.has(Rect2(900, 8914, 500, 48)) and platforms.has(Rect2(2000, 8914, 500, 48))
+	var west_entry := Rect2(900, 8914, 500, 48)
+	var east_entry := Rect2(2000, 8914, 500, 48)
+	var west_source := Rect2(1200, 9222, 500, 48)
+	var east_source := Rect2(1900, 9222, 500, 48)
+	var boundary := Rect2(650, 8764, 2300, 48)
+	ok = ok and absf(west_source.position.y - west_entry.position.y) <= 320.0 and west_source.end.x >= west_entry.position.x
+	ok = ok and absf(east_source.position.y - east_entry.position.y) <= 320.0 and east_source.end.x >= east_entry.position.x
+	ok = ok and absf(west_entry.position.y - boundary.position.y) <= 320.0 and west_entry.end.x >= boundary.position.x
+	ok = ok and absf(east_entry.position.y - boundary.position.y) <= 320.0 and east_entry.end.x >= boundary.position.x
 	ok = ok and (m.get("spawns", []) as Array).size() == 12
 	ok = ok and (m.get("grapple", []) as Array).size() == 8
 	ok = ok and (m.get("jetpack_lines", []) as Array).size() == 2
@@ -172,6 +184,22 @@ func _ft_sf_c_active() -> Array:
 	lp.set("active_boost_kind", 0)
 	lp.set("speed_timer", 0.0)
 	return [ok, "active=%d (want 9 speed), jetpack stored=%s (want [10])" % [ab, str(stored)]]
+
+
+func _ft_sf_s_activation_mismatch() -> void:
+	var lp = g.fire_test._ft_lp()
+	lp.get("stored_boosts").clear()
+	lp.set("active_boost_kind", 0)
+	lp.apply_powerup(8)
+	var result: Array = lp.player_powerups._try_activate_slot(0, 9)
+	_ft_sf_activation_mismatch_rejected = not bool(result[0])
+
+
+func _ft_sf_c_activation_mismatch() -> Array:
+	var lp = g.fire_test._ft_lp()
+	var stored: Array = lp.get("stored_boosts")
+	var ok := _ft_sf_activation_mismatch_rejected and stored == [8] and int(lp.get("active_boost_kind")) == 0
+	return [ok, "mismatched requested kind rejected=%s, inventory preserved=%s" % [str(_ft_sf_activation_mismatch_rejected), str(stored)]]
 
 
 func _ft_sf_s_carrier_ctrl() -> void:
@@ -601,18 +629,16 @@ func _ft_sf_c_routes() -> Array:
 
 
 func _ft_sf_s_scenery() -> void:
-	_ft_sf_heli_x0 = float((g._sf_scenery.get("heli") as Node2D).position.x)
+	pass
 
 
 func _ft_sf_c_scenery() -> Array:
-	var heli: Node2D = g._sf_scenery.get("heli")
-	var ok = heli != null and heli.position.x > _ft_sf_heli_x0
-	ok = ok and (g._sf_scenery.get("clouds", []) as Array).size() == 5
-	ok = ok and not g._sf_scenery.has("gears") # QA-132: gears deleted
-	ok = ok and not g._sf_scenery.has("puffs") # QA-132: steam puffs deleted
-	ok = ok and (g._sf_scenery.get("streaks", []) as Array).size() == 5
-	ok = ok and g._sf_scenery.get("flash") != null
-	return [ok, "heli moved %.0f -> %.0f, clouds=%d gears=%s puffs=%s streaks=%d flash=%s" % [_ft_sf_heli_x0, heli.position.x if heli != null else -1.0, (g._sf_scenery.get("clouds", []) as Array).size(), str(not g._sf_scenery.has("gears")), str(not g._sf_scenery.has("puffs")), (g._sf_scenery.get("streaks", []) as Array).size(), str(g._sf_scenery.get("flash") != null)]]
+	var weather: Dictionary = g._sf_scenery.get("weather", {})
+	var ok = g._sf_scenery.has("one_shots")
+	ok = ok and not g._sf_scenery.has("clouds") and not g._sf_scenery.has("heli")
+	ok = ok and not g._sf_scenery.has("flash") and not weather.has("dust") and not weather.has("drips")
+	ok = ok and (weather.get("gusts", []) as Array).size() == 5
+	return [ok, "background clutter removed; localized FX=%d gust telegraphs=%d" % [(g._sf_scenery.get("one_shots", []) as Array).size(), (weather.get("gusts", []) as Array).size()]]
 
 
 # QA-134 (v3.13): no mover's travel path may pass under, through,
@@ -1173,6 +1199,7 @@ func _ft_sf_s_rarity() -> void:
 	# would wait for the next frame, which never comes mid-loop).
 	g._test_weapon_spawns = 0
 	g._test_powerup_spawns = 0
+	_ft_sf_normal_pickup_peak = 0
 	for child in g.pickups_node.get_children():
 		child.free()
 	g._pickup_spot_timers.clear()
@@ -1182,14 +1209,19 @@ func _ft_sf_s_rarity() -> void:
 	for i in 300:
 		g._update_pickup_spawn(1.0)
 		g._update_skyfall_powerups(1.0)
+		var active_normal_pickups := 0
+		for child in g.pickups_node.get_children():
+			if int(child.get("kind")) <= 6:
+				active_normal_pickups += 1
+		_ft_sf_normal_pickup_peak = maxi(_ft_sf_normal_pickup_peak, active_normal_pickups)
 		if i % 10 == 9:
 			for child in g.pickups_node.get_children():
 				child.free()
 
 
 func _ft_sf_c_rarity() -> Array:
-	var ok = g._test_weapon_spawns > g._test_powerup_spawns and g._test_powerup_spawns > 0
-	return [ok, "300 s sim: weapons=%d power-ups=%d (power-ups must be rarer)" % [g._test_weapon_spawns, g._test_powerup_spawns]]
+	var ok = g._test_weapon_spawns > g._test_powerup_spawns and g._test_powerup_spawns > 0 and _ft_sf_normal_pickup_peak <= 3
+	return [ok, "300 s sim: weapons=%d power-ups=%d peak normal pickups=%d (power-ups rarer, normal-pickup cap 3)" % [g._test_weapon_spawns, g._test_powerup_spawns, _ft_sf_normal_pickup_peak]]
 
 
 func _ft_sf_s_5v5() -> void:

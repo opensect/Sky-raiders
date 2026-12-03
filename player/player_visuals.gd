@@ -9,6 +9,7 @@ extends RefCounted
 
 
 var p # the owner (player/player.gd)
+static var _shared_sprite_frames: SpriteFrames
 
 const WEAPON_TEX := {
 	0: preload("res://assets/weapons/rifle.png"),
@@ -277,6 +278,8 @@ func _build_sprite() -> void:
 
 
 func _make_sprite_frames() -> SpriteFrames:
+	if _shared_sprite_frames != null:
+		return _shared_sprite_frames
 	var sf := SpriteFrames.new()
 	var anims := {
 		# QA-071: run / jump / jetpack play a little faster (10 -> 12
@@ -310,6 +313,7 @@ func _make_sprite_frames() -> SpriteFrames:
 			var cell: Vector2i = cells[idx]
 			var tex: Texture2D = load("res://assets/user_assets_v3/soldier_new_r%d_c%d.png" % [cell.x, cell.y])
 			sf.add_frame(key, tex)
+	_shared_sprite_frames = sf
 	return sf
 
 

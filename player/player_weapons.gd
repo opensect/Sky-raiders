@@ -15,6 +15,7 @@ enum WeaponState { READY, FIRING, RELOADING }
 
 
 var p # the owner (player/player.gd)
+var _last_server_grenade_at: float = -INF
 
 
 func _init(owner) -> void:
@@ -193,7 +194,25 @@ func start_reload() -> void:
 		return
 	if p.mag_ammo >= int(p.WEAPONS[p.weapon]["mag"]):
 		return
+	if int(p._reserve.get(p.weapon, -1)) == 0:
+		return
 	_start_reload()
+
+
+func _tick_server_reload(delta: float) -> void:
+	if not p.reloading:
+		return
+	p._reload_timer -= delta
+	if p._reload_timer > 0.0:
+		return
+	p.reloading = false
+	p.weapon_state = WeaponState.READY
+	p.mag_ammo = mini(int(p.WEAPONS[p.weapon]["mag"]), p.mag_ammo + p._reload_transfer)
+	p._reload_transfer = 0
+	p._mag_memory[p.weapon] = p.mag_ammo
+	var game = p.get_game_node()
+	if game != null and game.shooting_sync != null:
+		game.shooting_sync.observe_player_snapshot(p.peer_id, p.weapon, p.mag_ammo, false)
 
 
 func reload_progress() -> float:
@@ -224,12 +243,14 @@ func _show_muzzle() -> void:
 
 
 func _start_reload() -> void:
+	var res: int = int(p._reserve.get(p.weapon, -1))
+	if res == 0:
+		return
 	p.reloading = true
 	p.weapon_state = WeaponState.RELOADING
 	p._reload_timer = float(p.WEAPONS[p.weapon]["reload"])
 	# Reserve transfer (GAP-39): how much actually moves into the mag.
 	var need: int = int(p.WEAPONS[p.weapon]["mag"]) - p.mag_ammo
-	var res: int = int(p._reserve.get(p.weapon, -1))
 	if res < 0:
 		p._reload_transfer = need # infinite reserve (pistol sidearm)
 	else:
@@ -332,36 +353,99 @@ func throw_grenade() -> void:
 
 
 func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: int, owner_id: int, shot_no: int, bvel: Vector2 = Vector2.INF) -> void:
-	# Host-authoritative shooting (v2.4): the server validates every
-	# shot's fire rate and ammunition before simulating it.
-	if p.multiplayer.is_server():
-		var sender = p.multiplayer.get_remote_sender_id()
-		if sender != 0 and sender != p.multiplayer.get_unique_id():
-			var game = p.get_game_node()
-			var shooter = game.players_node.get_node_or_null(str(sender)) if game != null else null
-			var rep_mag: int = shooter.mag_ammo if shooter != null else 0
-			if game == null or not game.shooting_sync.validate_shot(sender, kind, rep_mag):
-				return
-	var game2 = p.get_game_node()
-	if game2 == null:
+	var sender := p.multiplayer.get_remote_sender_id()
+	var game = p.get_game_node()
+	if game == null:
 		return
-	var b = game2.obtain_bullet()
+	# Local prediction is retained for the owner. Other clients only accept
+	# shots relayed by the host, never a peer's raw broadcast.
+	if not p.multiplayer.is_server() and sender != 0 and sender != 1:
+		return
+	if p.multiplayer.is_server() and sender > 0:
+		if sender != p.peer_id or owner_id != p.peer_id or not p.alive or p.reloading:
+			return
+		if kind != p.weapon or kind < 0 or kind >= p.WEAPONS.size():
+			return
+		if not is_finite(pos.x) or not is_finite(pos.y) or not is_finite(dir.x) or not is_finite(dir.y):
+			return
+		if not is_finite(speed) or not is_finite(float(damage)) or dir.length_squared() < 0.5 or dir.length_squared() > 1.5:
+			return
+		var muzzle_limit := 80.0
+		if pos.distance_to(p.global_position) > muzzle_limit:
+			return
+		var authoritative_weapon: Dictionary = p.WEAPONS[kind]
+		var rep_mag := clampi(p.mag_ammo, 0, int(authoritative_weapon.get("mag", 0)))
+		if not game.shooting_sync.validate_shot(sender, kind, rep_mag, shot_no):
+			return
+		p.mag_ammo = game.shooting_sync.magazine_remaining(sender, kind)
+		p._mag_memory[kind] = p.mag_ammo
+		# Weapon properties and ownership come from the server's table/player.
+		dir = dir.normalized()
+		speed = float(authoritative_weapon["speed"])
+		damage = int(authoritative_weapon["damage"])
+		owner_id = p.peer_id
+		var muzzle_offset := p._muzzle_origin() + dir * p.player_visuals.muzzle_distance(kind)
+		pos = p.global_position + muzzle_offset
+		bvel = dir * speed
+		if not bool(authoritative_weapon["explosive"]):
+			bvel += p.velocity * PhysicsConfig.VELOCITY_INHERITANCE
+		# Forward only the validated event; the sending owner already has a
+		# predicted projectile and is excluded from this authoritative relay.
+		for peer_id in p.multiplayer.get_peers():
+			if int(peer_id) != sender:
+				p.rpc_id(int(peer_id), "spawn_bullet", pos, dir, speed, damage, kind, owner_id, shot_no, bvel)
+	elif p.multiplayer.is_server() and sender == 0 and p.multiplayer.has_multiplayer_peer():
+		# Host-fired local shots still need to reach remote clients.
+		for peer_id in p.multiplayer.get_peers():
+			p.rpc_id(int(peer_id), "spawn_bullet", pos, dir, speed, damage, kind, owner_id, shot_no, bvel)
+	if kind < 0 or kind >= p.WEAPONS.size():
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or not is_finite(dir.x) or not is_finite(dir.y):
+		return
+	var b = game.obtain_bullet()
 	if b == null:
 		return
-	var vel: Vector2 = bvel if bvel != Vector2.INF else dir * speed
-	b.setup(pos, dir, speed, damage, kind, owner_id,
-		bool(p.WEAPONS[kind]["explosive"]),
-		PhysicsConfig.EXPLOSION_RADIUS if bool(p.WEAPONS[kind]["explosive"]) else 0.0,
-		float(p.WEAPONS[kind].get("life", 1.4)),
-		shot_no, vel, float(p.WEAPONS[kind].get("gravity", 0.0)))
+	var weapon_data: Dictionary = p.WEAPONS[kind]
+	var safe_speed := clampf(speed, 0.0, float(weapon_data["speed"]))
+	var vel: Vector2 = bvel if bvel != Vector2.INF else dir * safe_speed
+	b.setup(pos, dir, safe_speed, damage, kind, owner_id,
+		bool(weapon_data["explosive"]),
+		PhysicsConfig.EXPLOSION_RADIUS if bool(weapon_data["explosive"]) else 0.0,
+		float(weapon_data.get("life", 1.4)),
+		shot_no, vel, float(weapon_data.get("gravity", 0.0)))
 	if b.get_parent() == null:
-		game2.bullets_node.add_child(b)
+		game.bullets_node.add_child(b)
 
 
 func spawn_grenade(pos: Vector2, dir: Vector2, owner_id: int, thrower_vel: Vector2 = Vector2.ZERO, aimed: bool = false) -> void:
 	var node = p.get_game_node()
 	if node == null:
 		return
+	var sender := p.multiplayer.get_remote_sender_id()
+	if not p.multiplayer.is_server() and sender != 0 and sender != 1:
+		return
+	if p.multiplayer.is_server() and sender > 0:
+		if sender != p.peer_id or owner_id != p.peer_id or not p.alive or p.grenades <= 0:
+			return
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _last_server_grenade_at < 0.45:
+			return
+		if not is_finite(pos.x) or not is_finite(pos.y) or not is_finite(dir.x) or not is_finite(dir.y) or not is_finite(thrower_vel.x) or not is_finite(thrower_vel.y):
+			return
+		if dir.length_squared() < 0.5 or dir.length_squared() > 1.5 or thrower_vel.length() > PhysicsConfig.SPEED_AIR * 2.0:
+			return
+		_last_server_grenade_at = now
+		p.grenades -= 1
+		owner_id = p.peer_id
+		pos = p.global_position + Vector2(0.0, -7.0)
+		dir = dir.normalized()
+		thrower_vel = p.velocity
+		for peer_id in p.multiplayer.get_peers():
+			if int(peer_id) != sender:
+				p.rpc_id(int(peer_id), "spawn_grenade", pos, dir, owner_id, thrower_vel, aimed)
+	elif p.multiplayer.is_server() and sender == 0 and p.multiplayer.has_multiplayer_peer():
+		for peer_id in p.multiplayer.get_peers():
+			p.rpc_id(int(peer_id), "spawn_grenade", pos, dir, owner_id, thrower_vel, aimed)
 	var g = p.GRENADE_SCENE.instantiate()
 	g.name = "g_%d_%d" % [owner_id, Time.get_ticks_msec()]
 	g.position = pos

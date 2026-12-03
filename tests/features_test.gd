@@ -102,6 +102,7 @@ func _featurestest_build_steps() -> void:
 			{"name": "FT-SF-DIE-L6", "wait": 4.5, "setup": g.features_skyfall_test._ft_sf_s_die_l6, "check": g.features_skyfall_test._ft_sf_c_die_l6},
 			{"name": "FT-SF-POWERUP-SLOTS", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_slots, "check": g.features_skyfall_test._ft_sf_c_slots},
 			{"name": "FT-SF-POWERUP-ACTIVE", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_active, "check": g.features_skyfall_test._ft_sf_c_active},
+			{"name": "FT-SF-POWERUP-AUTH-MISMATCH", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_activation_mismatch, "check": g.features_skyfall_test._ft_sf_c_activation_mismatch},
 			{"name": "FT-SF-SLOT-BTNS", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_slot_btns, "check": g.features_skyfall_test._ft_sf_c_slot_btns},
 			{"name": "FT-SF-SLOT-GREY-ACTIVE", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_slot_grey_active, "check": g.features_skyfall_test._ft_sf_c_slot_grey_active},
 			{"name": "FT-SF-SLOT-GREY-CARRIER", "wait": 0.3, "setup": g.features_skyfall_test._ft_sf_s_slot_grey_carrier, "check": g.features_skyfall_test._ft_sf_c_slot_grey_carrier},
@@ -372,6 +373,36 @@ func _ft_c_pickups() -> Array:
 	var health_ok: bool = lp.health == 90
 	lp.give_pickup(6)
 	var gren_ok: bool = lp.grenades == 2
+	lp.grenades = 3
+	lp.give_pickup(6)
+	var grenade_cap_ok: bool = lp.grenades == 4
+	g._do_spawn(91001, "PickupSyncProbe", 0)
+	var pickup_host = g.players_node.get_node_or_null("91001")
+	var sync_ok := false
+	if pickup_host != null:
+		g.shooting_sync.reset_peer(91001)
+		g.shooting_sync.observe_player_snapshot(91001, 1, 2, false)
+		pickup_host.player_powerups.give_pickup(1, false)
+		pickup_host.player_powerups.give_pickup(6, false)
+		var refill_ok: bool = g.shooting_sync.magazine_remaining(91001, 1) == int(pickup_host.WEAPONS[1]["mag"])
+		var state: Dictionary = pickup_host.player_sync._build_state_snapshot(1, 1.0)
+		g._do_spawn(91002, "PickupSyncReceiver", 0)
+		var receiver = g.players_node.get_node_or_null("91002")
+		if receiver != null:
+			state["id"] = 91002
+			receiver.player_sync.receive_move_snapshot(state)
+			sync_ok = receiver.weapon == 1 and receiver._owned_extra == [1]
+			sync_ok = sync_ok and receiver._reserve == pickup_host._reserve
+			sync_ok = sync_ok and receiver._mag_memory == pickup_host._mag_memory and receiver.grenades == 4
+			sync_ok = sync_ok and refill_ok
+			receiver.free()
+		g.shooting_sync.reset_peer(91001)
+		pickup_host.free()
+	g._spawned.erase(91002)
+	g._spawn_data.erase(91002)
+	g._spawned.erase(91001)
+	g._spawn_data.erase(91001)
+	lp.grenades = 2
 	var node_ok := false
 	var icon_ok := false
 	for c in g.pickups_node.get_children():
@@ -381,8 +412,8 @@ func _ft_c_pickups() -> Array:
 				if sub is Sprite2D and (sub as Sprite2D).texture != null:
 					icon_ok = true
 			c.queue_free()
-	var ok: bool = health_ok and gren_ok and node_ok and icon_ok
-	return [ok, "health 40->%d grenades 0->%d pickup_node=%s icon=%s" % [lp.health, lp.grenades, node_ok, icon_ok]]
+	var ok: bool = health_ok and gren_ok and grenade_cap_ok and sync_ok and node_ok and icon_ok
+	return [ok, "health 40->%d grenades 0->2->4 cap=%s authoritative snapshot=%s pickup_node=%s icon=%s" % [lp.health, str(grenade_cap_ok), str(sync_ok), node_ok, icon_ok]]
 
 
 func _ft_s_music() -> void:

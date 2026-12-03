@@ -103,6 +103,10 @@ func _add_kill_feed_entry(killer_id: int, victim_id: int, weapon_id: int) -> voi
 	lbl.add_theme_font_override("font", g.FONT_BODY_MEDIUM)
 	lbl.add_theme_font_size_override("font_size", 18)
 	lbl.add_theme_color_override("font_color", g.UI_FONT)
+	var feed_width := maxf(200.0, minf(460.0, g._kill_feed_list.get_viewport_rect().size.x - 48.0))
+	lbl.custom_minimum_size = Vector2(feed_width - 24.0, 0.0)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.max_lines_visible = 2
 	g._outline_label(lbl)
 	# QA-130 (v3.11): feed chips restyled to the gohud pill look
 	# (same dark navy + rounded corners as the top-right pill and
@@ -112,8 +116,10 @@ func _add_kill_feed_entry(killer_id: int, victim_id: int, weapon_id: int) -> voi
 	var chip := PanelContainer.new()
 	var chip_bg: StyleBoxTexture = g.hud_builder._ui_frame_stylebox(g.hud_builder.TEX_UI_BAR_BLUE_MED, 12, 10, 10, 4, 4)
 	chip.add_theme_stylebox_override("panel", chip_bg)
+	chip.custom_minimum_size.x = feed_width
 	chip.add_child(lbl)
 	g._kill_feed_list.add_child(chip)
+	g._kill_feed_list.move_child(chip, 0)
 	g._kill_feed_entries.append({"label": lbl, "panel": chip, "expiry": 5.0})
 	while g._kill_feed_entries.size() > 4:
 		var old: Dictionary = g._kill_feed_entries.pop_front()

@@ -313,24 +313,16 @@ func _spawn_skyfall_powerup(spot_idx: int) -> void:
 func _on_slot_pressed(idx: int) -> void:
 	# QA-119 (v3.11): tap a HUD slot button to activate the stored
 	# power-up. activate_slot() enforces the rules (timed needs no
-	# active boost and no flag carried); a refused tap just does
-	# nothing. "tap" sound only on a real activation.
-	# QA-132: a refused tap now SAYS why in the feed (it used to
-	# fail silently — the player could not tell a rule from a bug).
+	# active boost and no flag carried); in network play it requests
+	# host approval and reports any rejection through the feed.
 	var lp = g._get_local_player()
 	if lp == null:
 		return
 	if bool(lp.call("activate_slot", idx)):
 		g.audio.play("tap")
 		return
-	var stored: Array = lp.get("stored_boosts")
-	if idx < 0 or idx >= stored.size():
-		return
-	if int(stored[idx]) in [8, 9, 10, 13]:
-		if int(lp.get("active_boost_kind")) != 0:
-			g._ctf_feed("Boost already active", Color(1.0, 0.8, 0.2))
-		elif int(lp.get("carrying_flag")) != 0:
-			g._ctf_feed("Cannot use while carrying the flag", Color(1.0, 0.8, 0.2))
+	if lp.player_powerups._activation_pending:
+		g._ctf_feed("Power-up activation pending", Color(1.0, 0.8, 0.2))
 
 
 func _update_invis_warning(lp) -> void:

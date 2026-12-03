@@ -268,12 +268,20 @@ func _player_list_data() -> Array:
 
 
 func spawn_player_remote(data: Dictionary) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if data.size() > 8:
+		return
 	# v3.2 QA-047: explicit spawn broadcast from the server (see
 	# _do_spawn). Idempotent: a player with this id already present
 	# is left alone, so spawner + RPC double delivery is harmless.
 	# The player's own _ready places it at a valid spawn point.
 	var pid := int(data.get("id", 0))
-	if pid <= 0:
+	if pid <= 0 or pid > 2147483647:
+		return
+	var pname := String(data.get("name", "Player"))
+	if pname.length() > 24:
 		return
 	if g.players_node.get_node_or_null(str(pid)) != null:
 		return
@@ -284,6 +292,11 @@ func spawn_player_remote(data: Dictionary) -> void:
 
 
 func despawn_player_remote(pid: int) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if pid <= 0:
+		return
 	# v3.2 QA-047: explicit despawn to match the explicit spawn — the
 	# spawner's despawn RPC is the same single channel that lost the
 	# spawn in v3.1, so a disconnect is also announced directly.
@@ -303,6 +316,11 @@ func request_player_list() -> void:
 
 
 func player_list_remote(players: Array) -> void:
+	var sender := g.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if players.size() > g.max_players:
+		return
 	# v3.2 QA-047: self-healing sync — the server's player list is
 	# the authority. Spawn anything missing locally (including our
 	# own player and the host's player, both of which v3.1 could

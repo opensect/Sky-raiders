@@ -60,6 +60,8 @@ func sync_countdown(n: int) -> void:
 	var sender = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
+	if n < 0 or n > 10:
+		return
 	if n > 0:
 		g._countdown_active = true
 		g._countdown_t = float(n)
@@ -93,7 +95,9 @@ func sync_time_left(t: float) -> void:
 	var sender = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
-	g._time_left = t
+	if not is_finite(t):
+		return
+	g._time_left = clampf(t, 0.0, 36000.0)
 
 
 func _check_match_end() -> void:
@@ -219,6 +223,8 @@ func _reset_round() -> void:
 	# Next round: everyone respawns fresh (positions, health, weapons).
 	g._round_number += 1
 	g._kill_credit_lock.clear() # QA-031: fresh round, fresh locks
+	if g.shooting_sync != null:
+		g.shooting_sync.reset_all()
 	g.rpc("reset_round_remote_all")
 
 
@@ -229,6 +235,13 @@ func reset_round_remote_all() -> void:
 	for child in g.players_node.get_children():
 		if child.get_multiplayer_authority() == g.multiplayer.get_unique_id():
 			child.reset_round_remote()
+		elif g.multiplayer.is_server():
+			# Keep the host's authoritative remote-player copy in the same
+			# round/life state before clients begin sending their next inputs.
+			child._round_dead = false
+			child.player_health._respawn()
+			child._net_respawn_pending = false
+			child.player_sync.send_authoritative_snapshot()
 
 
 func _end_survival_on_time() -> void:
@@ -254,6 +267,8 @@ func _end_lms_on_time() -> void:
 
 func _end_match(winner: String, reason: String) -> void:
 	g.match_over = true
+	if g.shooting_sync != null:
+		g.shooting_sync.reset_all()
 	var rows: Array = []
 	for child in g.players_node.get_children():
 		# Phase 4: end stats carry shots/hits (accuracy) + best streak.
@@ -268,6 +283,14 @@ func show_end_screen(winner: String, reason: String, rows: Array) -> void:
 	var sender = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
+	if winner.length() > 64 or reason.length() > 128 or rows.size() > g.max_players:
+		return
+	for row_index in range(rows.size()):
+		if typeof(rows[row_index]) != TYPE_DICTIONARY:
+			return
+		var row: Dictionary = rows[row_index]
+		if String(row.get("name", "")).length() > 24:
+			return
 	g.match_over = true
 	g._end_shown = true
 	# Phase 6: the match is over — back to the calm menu track.

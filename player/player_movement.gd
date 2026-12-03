@@ -77,6 +77,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if p.is_local_player():
 		_read_input()
+		if p._jump_pressed:
+			p._net_jump_pending = true
 		p.player_movetest._movetest_apply_input() # QA-112: --movement-test input overrides (no-op without the flag)
 		# QA-073: reconciliation (spec §4) blends BEFORE movement,
 		# not after: the blend sets position directly, and if that
@@ -122,6 +124,31 @@ func _physics_process(delta: float) -> void:
 		if p._move_snap_timer >= PhysicsConfig.SNAPSHOT_INTERVAL:
 			p._move_snap_timer -= PhysicsConfig.SNAPSHOT_INTERVAL
 			p.player_sync._send_move_snapshot()
+	elif p.multiplayer.has_multiplayer_peer() and p.multiplayer.is_server():
+		# The host simulates remote movement from bounded owner input. A
+		# stalled/disconnected stream becomes neutral after 250 ms, while
+		# gravity and existing momentum continue through the same physics.
+		var input_now := Time.get_ticks_msec() / 1000.0
+		if input_now - p._net_last_input_at > 0.25:
+			p._move_axis = 0.0
+			p._move_mag = 0.0
+			p._move_stick_y = 0.0
+			p._jump_held = false
+			p._fast_fall = false
+			p._remote_firing = false
+			p._net_jump_edge_pending = false
+		p._jump_pressed = p._net_jump_edge_pending
+		p._net_jump_edge_pending = false
+		_update_ladder()
+		_update_grapple(delta)
+		_apply_movement(delta)
+		p.player_weapons._tick_server_reload(delta)
+		p._jump_pressed = false
+		p._update_remote_anim()
+		p._move_snap_timer += delta
+		if p._move_snap_timer >= PhysicsConfig.SNAPSHOT_INTERVAL:
+			p._move_snap_timer -= PhysicsConfig.SNAPSHOT_INTERVAL
+			p.player_sync.send_authoritative_snapshot()
 	else:
 		# Remote players: reference-style render (QA-146, spec §21.D) —
 		# chase the NEWEST snapshot every frame with the reference's

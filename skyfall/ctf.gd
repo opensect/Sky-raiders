@@ -113,13 +113,28 @@ func ctf_sync(state: Array, scores: Dictionary, checkpoints: Dictionary = {0: 0,
 	var sender = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
-	g._ctf_scores = scores.duplicate()
-	g._ctf_checkpoints = checkpoints.duplicate()
+	if state.size() > g._ctf_flags.size() or scores.size() > 2 or checkpoints.size() > 2:
+		return
+	g._ctf_scores = {
+		0: clampi(int(scores.get(0, g._ctf_scores.get(0, 0))), 0, GameData.CTF_POINTS_LIMIT),
+		1: clampi(int(scores.get(1, g._ctf_scores.get(1, 0))), 0, GameData.CTF_POINTS_LIMIT),
+	}
+	g._ctf_checkpoints = {
+		0: clampi(int(checkpoints.get(0, g._ctf_checkpoints.get(0, 0))), 0, 6),
+		1: clampi(int(checkpoints.get(1, g._ctf_checkpoints.get(1, 0))), 0, 6),
+	}
 	for i in mini(state.size(), g._ctf_flags.size()):
+		if typeof(state[i]) != TYPE_DICTIONARY:
+			continue
 		var s: Dictionary = state[i]
 		var f: Dictionary = g._ctf_flags[i]
-		f["pos"] = s.get("pos", f.get("pos"))
-		f["carrier"] = int(s.get("carrier", -1))
+		var pos_value = s.get("pos", f.get("pos"))
+		if typeof(pos_value) == TYPE_VECTOR2:
+			var pos: Vector2 = pos_value
+			if is_finite(pos.x) and is_finite(pos.y) and pos.length() <= 50000.0:
+				f["pos"] = pos
+		var carrier := int(s.get("carrier", -1))
+		f["carrier"] = carrier if carrier == -1 or (carrier > 0 and carrier <= 2147483647) else -1
 		f["dropped"] = bool(s.get("dropped", false))
 	_ctf_update_carrying_flags()
 
@@ -145,6 +160,11 @@ func _ctf_feed(text: String, color: Color) -> void:
 	lbl.add_theme_font_override("font", g.FONT_BODY_MEDIUM)
 	lbl.add_theme_font_size_override("font_size", 18)
 	lbl.add_theme_color_override("font_color", color)
+	# Keep long player names/event text inside the screen on phones.
+	var feed_width := maxf(200.0, minf(460.0, g._kill_feed_list.get_viewport_rect().size.x - 48.0))
+	lbl.custom_minimum_size = Vector2(feed_width - 24.0, 0.0)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.max_lines_visible = 2
 	g._outline_label(lbl)
 	var chip := PanelContainer.new()
 	var chip_bg := StyleBoxFlat.new()
@@ -155,8 +175,10 @@ func _ctf_feed(text: String, color: Color) -> void:
 	chip_bg.content_margin_top = 4
 	chip_bg.content_margin_bottom = 4
 	chip.add_theme_stylebox_override("panel", chip_bg)
+	chip.custom_minimum_size.x = feed_width
 	chip.add_child(lbl)
 	g._kill_feed_list.add_child(chip)
+	g._kill_feed_list.move_child(chip, 0)
 	g._kill_feed_entries.append({"label": lbl, "panel": chip, "expiry": 5.0})
 	while g._kill_feed_entries.size() > 4:
 		var old: Dictionary = g._kill_feed_entries.pop_front()

@@ -182,6 +182,7 @@ func _build_hud() -> void:
 		var fl := Label.new()
 		fl.text = ""
 		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		fl.add_theme_font_size_override("font_size", 16)
 		fl.add_theme_color_override("font_color", Color(0.95, 0.3, 0.25) if team == 0 else Color(0.25, 0.55, 0.95))
 		_outline_label(fl)
@@ -198,6 +199,7 @@ func _build_hud() -> void:
 	g._sf_comeback_label = Label.new()
 	g._sf_comeback_label.text = ""
 	g._sf_comeback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g._sf_comeback_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	g._sf_comeback_label.add_theme_font_size_override("font_size", 16)
 	g._sf_comeback_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
 	_outline_label(g._sf_comeback_label)
@@ -206,6 +208,7 @@ func _build_hud() -> void:
 	g._sf_event_label = Label.new()
 	g._sf_event_label.text = ""
 	g._sf_event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g._sf_event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	g._sf_event_label.add_theme_font_size_override("font_size", 16)
 	g._sf_event_label.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
 	_outline_label(g._sf_event_label)
@@ -421,19 +424,13 @@ func _build_hud() -> void:
 
 	g.message_label = Label.new()
 	g.message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	# QA-034: offset_top was 96 — the centre-weapon label (3rd row
-	# of the top bar, bottom ~y108) overlapped the 24 px message
-	# ("Waiting for other players...") on every solo match start.
-	# 116 clears it with room to spare; the kill feed lives at the
-	# top-left, so the centred message never collides with it.
-	# QA-079: the top bar grew a 4th row (the K/D line), so the
-	# centre label's bottom is now ~y130 — 116 would overlap it
-	# again. 140 clears the taller stack.
-	# QA-114 (v3.9): the top bar grew a 5th row on Skyfall (the
-	# 3 power-up slots, bottom ~y175) — 140 now overlaps the
-	# slots. 185 clears the full 5-row stack.
-	g.message_label.offset_top = 185
+	# Skyfall's CTF status can show two flags plus comeback and event
+	# rows; keep the two-line notification band below that full stack.
+	g.message_label.offset_top = 225
+	g.message_label.offset_bottom = 273
 	g.message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g.message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	g.message_label.max_lines_visible = 2
 	g.message_label.add_theme_font_size_override("font_size", 24)
 	_outline_label(g.message_label)
 	g.hud.add_child(g.message_label)
@@ -473,6 +470,7 @@ func _build_hud() -> void:
 	g._kill_feed_list = VBoxContainer.new()
 	g._kill_feed_list.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	g._kill_feed_list.position = Vector2(16, 132)
+	g._kill_feed_list.offset_right = minf(460.0, maxf(200.0, g.get_viewport_rect().size.x - 32.0))
 	g._kill_feed_list.add_theme_constant_override("separation", 4)
 	g.hud.add_child(g._kill_feed_list)
 

@@ -156,7 +156,10 @@ const MAPS := [
 			Rect2(1200, 600, 360, 48),
 			Rect2(2500, 600, 260, 48),
 		],
-		"spawns": [Vector2(300, 1418), Vector2(1300, 1418), Vector2(1400, 1246), Vector2(850, 1076), Vector2(600, 906), Vector2(950, 736), Vector2(1600, 1418), Vector2(2600, 1418), Vector2(2500, 1246), Vector2(2000, 1076), Vector2(2200, 906), Vector2(2050, 736)],
+		# QA-148: keep team starts in separated west/east halves. The
+		# old red spawn at x=1400 and blue spawn at x=1600 faced one
+		# another across the center shelf at round start.
+		"spawns": [Vector2(300, 1418), Vector2(600, 1418), Vector2(450, 1246), Vector2(850, 1246), Vector2(600, 906), Vector2(950, 736), Vector2(2700, 1418), Vector2(2400, 1418), Vector2(2550, 1246), Vector2(2150, 1246), Vector2(2200, 906), Vector2(2050, 736)],
 		"pickups": [Vector2(450, 1250), Vector2(2720, 1250), Vector2(1500, 1250), Vector2(1500, 910), Vector2(950, 740), Vector2(1400, 570)],
 		"powerup_spots": [[900, 1418, 8], [2200, 1418, 11], [1400, 906, 9]],
 		"decor": [["crate", 200, 1452], ["column", 1540, 1452], ["barrels", 2200, 1452], ["crate", 1450, 1110], ["crate", 2860, 1452], ["crate", 720, 1452], ["barrels", 2420, 1452], ["crate", 1390, 1452], ["crate", 940, 1110], ["crate", 690, 940], ["crate", 1040, 770], ["crate", 2690, 1452], ["crate", 2590, 1280], ["crate", 2090, 1110], ["crate", 2290, 940], ["crate", 2140, 770]],
@@ -190,10 +193,15 @@ const MAPS := [
 			# added, the perch itself is the balance fix.
 			Rect2(2400, 600, 260, 48),
 		],
-		"spawns": [Vector2(300, 1418), Vector2(250, 1246), Vector2(500, 1076), Vector2(750, 906), Vector2(1150, 566), Vector2(1450, 1076), Vector2(2700, 1418), Vector2(2200, 1246), Vector2(2200, 1076), Vector2(2550, 906), Vector2(2650, 736), Vector2(1900, 1418)],
-		"pickups": [Vector2(600, 1422), Vector2(2910, 1422), Vector2(2420, 1250), Vector2(1500, 1080), Vector2(2550, 910), Vector2(1150, 570)],
+		# QA-148: neither team starts on a summit. The red upper spawn
+		# moves to the west step to match blue's L2-height start.
+		"spawns": [Vector2(300, 1418), Vector2(250, 1246), Vector2(500, 1076), Vector2(750, 906), Vector2(950, 736), Vector2(1450, 1076), Vector2(2700, 1418), Vector2(2200, 1246), Vector2(2200, 1076), Vector2(2550, 906), Vector2(2650, 736), Vector2(1900, 1418)],
+		# Place the two upper weapon spots on the paired summit perches.
+		"pickups": [Vector2(600, 1422), Vector2(2910, 1422), Vector2(2600, 570), Vector2(1500, 1080), Vector2(2550, 910), Vector2(1150, 570)],
 		"powerup_spots": [[1200, 1418, 8], [1600, 1076, 12], [2500, 906, 9]],
-		"decor": [["palms", 400, 1452], ["palms", 2850, 1452], ["crate", 720, 1452], ["barrels", 1020, 1452], ["column", 1320, 1452], ["crate", 1620, 1452], ["barrels", 2220, 1452], ["column", 2520, 1452], ["crate", 2820, 1452], ["crate", 210, 1452], ["crate", 340, 1280], ["crate", 600, 1280], ["column", 1800, 1452], ["crate", 590, 1110], ["crate", 840, 940], ["crate", 1240, 600], ["crate", 1540, 1110], ["crate", 2290, 1280], ["crate", 2290, 1110], ["crate", 2640, 940], ["crate", 2740, 770], ["crate", 1990, 1452]],
+		# Matched solid cover breaks the 1500 px sightline on the center
+		# deck; summit crates mirror one another and stay clear of loot.
+		"decor": [["palms", 400, 1452], ["palms", 2850, 1452], ["crate", 720, 1452], ["barrels", 1020, 1452], ["column", 1320, 1452], ["crate", 1620, 1452], ["barrels", 2220, 1452], ["column", 2520, 1452], ["crate", 2820, 1452], ["crate", 210, 1452], ["crate", 340, 1280], ["crate", 600, 1280], ["column", 1800, 1452], ["crate", 590, 1110], ["crate", 840, 940], ["crate", 1240, 600], ["crate", 2530, 600], ["crate", 1300, 940], ["crate", 2000, 940], ["crate", 1540, 1110], ["crate", 2290, 1280], ["crate", 2290, 1110], ["crate", 2640, 940], ["crate", 2740, 770], ["crate", 1990, 1452]],
 	},
 	{
 		# QA-123 (v3.11): SKYFALL — The Last Ascent. Vertical
@@ -202,7 +210,8 @@ const MAPS := [
 		# Flag Summit at the top). Rebuilt from the v3.9 8x900 layout:
 		# merged pairs stack directly (old L1+L2 = new L1, old L7+L8
 		# = new L6); single old levels stretch x2 inside the level.
-		# QA-132 (v3.12 fix round): 55 platforms, one clean zigzag
+		# QA-132 (v3.12 fix round): 55 core platforms plus route
+		# supports (90 total after the L1/L2 side entries), one clean zigzag
 		# climb — L1 untouched (19), L2 re-stepped to 300 px rises
 		# (10), L3-L6 one 600-wide platform per 280 px rise, lanes
 		# alternating LEFT / CENTRE / RIGHT so consecutive platforms
@@ -212,13 +221,12 @@ const MAPS := [
 		# every rise is <= 300 px (validator limit 320), so the
 		# climb needs no patches. Right edge pulled in 3600 -> 3400
 		# (QA-132 task 3). CTF lives ONLY here (mode 4); the other
-		# 4 maps keep FFA/TDM/Survival/LMS. Level strips in the pack
-		# are WIRED IN as per-level backdrops (see _build_skyfall,
-		# QA-124).
+		# 4 maps keep FFA/TDM/Survival/LMS. Baked level-strip images
+		# are not used because they include false geometry/labels.
 		"name": "Skyfall", "size": Vector2(3400, 10800), "tile": 5,
 		"bg": 3,
 		"sky_top": Color(0.07, 0.06, 0.16), "sky_bottom": Color(0.45, 0.30, 0.22),
-		"hill": Color(0.10, 0.12, 0.20), "sun": Color(0.92, 0.92, 0.98), "fx": "dust",
+		"hill": Color(0.10, 0.12, 0.20), "sun": Color(0.92, 0.92, 0.98), "fx": "none",
 		"platforms": [
 			# L1 (0-18, UNTOUCHED — user: level 1 is fine).
 			Rect2(0, 10752, 3400, 48), Rect2(300, 10582, 500, 48), Rect2(2800, 10582, 500, 48),
@@ -252,7 +260,7 @@ const MAPS := [
 			Rect2(2100, 1944, 600, 48), Rect2(600, 1712, 2400, 48),
 			Rect2(1500, 1424, 600, 48), Rect2(1500, 1142, 600, 48), Rect2(1200, 862, 1200, 48),
 			Rect2(700, 690, 400, 48), Rect2(2500, 690, 400, 48),
-			# Competitive route supports (55-87): midpoint ledges keep
+		# Competitive route supports (55-89): midpoint ledges keep
 			# CTF carriers moving without jetpack; mirrored routes give
 			# challengers alternate approaches. Appended to preserve every
 			# dynamic trap/collapse platform index above.
@@ -275,6 +283,10 @@ const MAPS := [
 			# L6 summit approach: side entries avoid the elevator shaft.
 			Rect2(2100, 1828, 600, 48), Rect2(600, 1570, 600, 48), Rect2(2100, 1570, 600, 48),
 			Rect2(1500, 1283, 600, 48), Rect2(1500, 1002, 600, 48),
+			# Two upper side ledges make the L1-to-L2 handoff a real
+			# choice: west and east routes rise from the mirrored L1
+			# steps, then each can join the broad L2 boundary deck.
+			Rect2(900, 8914, 500, 48), Rect2(2000, 8914, 500, 48),
 		],
 		"spawns": [Vector2(300, 10718), Vector2(700, 10718), Vector2(550, 10548), Vector2(1150, 10378), Vector2(1700, 10208), Vector2(1450, 10038), Vector2(3300, 10718), Vector2(2900, 10718), Vector2(3050, 10548), Vector2(2450, 10378), Vector2(2150, 10038), Vector2(2500, 9868)],
 		"pickups": [Vector2(400, 10548), Vector2(3200, 10548), Vector2(1800, 10208), Vector2(1800, 1678), Vector2(1800, 8730), Vector2(1200, 4710)],

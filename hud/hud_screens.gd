@@ -15,6 +15,23 @@ func _init(owner) -> void:
 	g = owner
 
 
+func _scrollable_rows(parent: Control, height_ratio: float, max_height: float, separation: int) -> VBoxContainer:
+	var viewport := Control.new()
+	var view_height := minf(max_height, maxf(120.0, g.get_viewport_rect().size.y * height_ratio))
+	viewport.custom_minimum_size = Vector2(0, view_height)
+	viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(viewport)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	viewport.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", separation)
+	scroll.add_child(rows)
+	return rows
+
+
 func _build_pause_menu() -> void:
 	# QA-113 (v3.9): same clean, spacious layout as the scoreboard —
 	# wider panel, section labels, slider value labels, match info
@@ -144,9 +161,7 @@ func _build_end_screen() -> void:
 	g.end_title.add_theme_font_size_override("font_size", 34)
 	g.end_title.add_theme_color_override("font_color", g.UI_FONT)
 	box.add_child(g.end_title)
-	g.end_list = VBoxContainer.new()
-	g.end_list.add_theme_constant_override("separation", 4)
-	box.add_child(g.end_list)
+	g.end_list = _scrollable_rows(box, 0.27, 190.0, 4)
 	g.end_rematch_btn = Button.new()
 	g.end_rematch_btn.text = "Rematch"
 	g.hud_builder._style_hud_button(g.end_rematch_btn, true)
@@ -201,9 +216,7 @@ func _build_scoreboard() -> void:
 	sub.add_theme_color_override("font_color", Color(0.62, 0.66, 0.72))
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(sub)
-	g.scoreboard_list = VBoxContainer.new()
-	g.scoreboard_list.add_theme_constant_override("separation", 6)
-	box.add_child(g.scoreboard_list)
+	g.scoreboard_list = _scrollable_rows(box, 0.42, 300.0, 6)
 	var close_btn := Button.new()
 	close_btn.text = "Close"
 	g.hud_builder._style_hud_button(close_btn)

@@ -13,6 +13,8 @@ enum WeaponState { READY, FIRING, RELOADING }
 
 
 var p # the owner (player/player.gd)
+var _activation_pending := false
+var _activation_pending_left := 0.0
 
 # QA-119 (v3.11 power-up set, REPLACE - user 2026-11-20 ~20:51):
 # QA-143 (v4.0): Health Potion (7) REMOVED entirely (user
@@ -56,11 +58,13 @@ func _init(owner) -> void:
 	p = owner
 
 
-func give_pickup(kind: int) -> void:
+func give_pickup(kind: int, play_pickup_sound: bool = true) -> void:
 	# Only the host hands out pickups (pickup.gd enforces this); a
 	# client calling this directly is ignored.
 	var sender = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
+		return
+	if kind not in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
 		return
 	# 1 SMG, 2 Shotgun, 3 Sniper, 4 Rocket, 5 Health, 6 Grenades
 	if kind >= 1 and kind <= 4:
@@ -100,6 +104,9 @@ func give_pickup(kind: int) -> void:
 		p._reserve[kind] = int(p.RESERVE_DEFAULT.get(kind, 0))
 		p.reloading = false
 		p.weapon_state = WeaponState.READY
+		var game = p.get_game_node()
+		if p.multiplayer.is_server() and game != null and game.shooting_sync != null:
+			game.shooting_sync.set_authoritative_magazine(p.peer_id, kind, p.mag_ammo)
 		# QA-143: reference sets the view's weapon-angle offset when a
 		# primary is equipped (SLC::addPrimaryWeapon 0x8e6ebc).
 		p._weapon_angle_offset = float(p.player_visuals.WEAPON_ARM_ANGLE.get(kind, 0.0))
@@ -111,7 +118,8 @@ func give_pickup(kind: int) -> void:
 	elif kind >= 8 and kind <= 13:
 		# QA-112: Skyfall power-ups (8-13) - kinds 1-6 above are unchanged.
 		apply_powerup(kind)
-	p._play_sound("pickup")
+	if play_pickup_sound:
+		p._play_sound("pickup")
 
 
 # QA-119 (v3.11): 6 kinds, 8-13 - Shield (8),
@@ -126,16 +134,38 @@ func give_pickup(kind: int) -> void:
 # a carrier cannot activate one while carrying the flag. Instant
 # kinds (11, 12) fire at once on tap.
 # The old auto-activate / instant-on-pickup behaviour is GONE.
-func apply_powerup(kind: int) -> void:
+func apply_powerup(kind: int, show_feedback: bool = true) -> void:
 	if kind < 8 or kind > 13:
 		return
 	if p.stored_boosts.has(kind):
-		_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
+		if show_feedback:
+			_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
 		return # same kind already held: consumed, no extra effect
 	if p.stored_boosts.size() >= MAX_STORED_BOOSTS:
-		_pu_feed("Slots full — power-up lost")
+		if show_feedback:
+			_pu_feed("Slots full — power-up lost")
 		return # slots full: consumed, no effect
 	p.stored_boosts.append(kind)
+
+
+func sync_powerup_pickup(kind: int, stored: Array) -> void:
+	if p.multiplayer.get_remote_sender_id() != 1 or not p.is_local_player():
+		return
+	if kind not in [8, 9, 10, 11, 12, 13] or stored.size() > MAX_STORED_BOOSTS:
+		return
+	var validated: Array[int] = []
+	for value in stored:
+		if typeof(value) != TYPE_INT or value not in [8, 9, 10, 11, 12, 13] or validated.has(value):
+			return
+		validated.append(value)
+	var was_held := p.stored_boosts.has(kind)
+	var had_room := p.stored_boosts.size() < MAX_STORED_BOOSTS
+	p.stored_boosts = validated
+	if was_held:
+		_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
+	elif not had_room and not validated.has(kind):
+		_pu_feed("Slots full — power-up lost")
+	p._play_sound("pickup")
 
 
 # QA-132: power-up feedback — a lost pickup or a fired instant
@@ -165,34 +195,163 @@ func activate_slot(idx: int) -> bool:
 	if idx < 0 or idx >= p.stored_boosts.size():
 		return false
 	var kind: int = p.stored_boosts[idx]
+	if p.multiplayer.has_multiplayer_peer() and not p.multiplayer.is_server():
+		if _activation_pending:
+			return false
+		_activation_pending = true
+		_activation_pending_left = 1.5
+		p.rpc_id(1, "request_powerup_activation", idx, kind)
+		return true
+	var result: Array = _try_activate_slot(idx, kind)
+	if not bool(result[0]):
+		_pu_feed(str(result[1]))
+		return false
+	return true
+
+
+func _try_activate_slot(idx: int, expected_kind: int) -> Array:
+	if not p.alive:
+		return [false, "Cannot activate while eliminated"]
+	var game = p.get_game_node()
+	if game != null and (bool(game.get("match_over")) or bool(game.get("_countdown_active"))):
+		return [false, "Power-ups are unavailable right now"]
+	if idx < 0 or idx >= p.stored_boosts.size() or int(p.stored_boosts[idx]) != expected_kind:
+		return [false, "Power-up slot changed"]
+	var kind := expected_kind
 	if kind in TIMED_BOOST_KINDS:
 		if p.active_boost_kind != 0:
-			return false # one active boost at a time
+			return [false, "Boost already active"]
 		if p.carrying_flag != 0:
-			return false # carrier rule wins over the boost
+			return [false, "Cannot use while carrying the flag"]
 		p.stored_boosts.remove_at(idx)
 		_activate_boost(kind)
-		return true
+		return [true, ""]
 	if kind == 11 or kind == 12:
 		var game0 = p.get_game_node()
 		var tgt: Node2D = null
 		if game0 != null and game0.has_method("_sf_find_powerup_target"):
 			tgt = game0._sf_find_powerup_target(p, kind)
 		if tgt == null:
-			_pu_feed("No enemy on your platform")
-			return false
+			return [false, "No enemy on your platform"]
 		p.stored_boosts.remove_at(idx)
-		_apply_instant(kind, tgt)
-		return true
-	return false # unknown kind (e.g. the removed Health Potion 7): never stored, never fires
+		if _apply_instant(kind, tgt):
+			return [true, ""]
+		p.stored_boosts.insert(idx, kind)
+		return [false, "Target moved out of range"]
+	return [false, "Unknown power-up"]
+
+
+func request_powerup_activation(idx: int, kind: int) -> void:
+	if not p.multiplayer.is_server():
+		return
+	var sender := p.multiplayer.get_remote_sender_id()
+	if sender <= 1 or sender != p.get_multiplayer_authority():
+		return
+	var game = p.get_game_node()
+	var reason := ""
+	if game == null or bool(game.get("match_over")) or bool(game.get("_countdown_active")):
+		reason = "Power-ups are unavailable right now"
+	elif idx < 0 or idx >= p.stored_boosts.size() or int(p.stored_boosts[idx]) != kind:
+		reason = "Power-up slot changed"
+	elif kind not in [8, 9, 10, 11, 12, 13]:
+		reason = "Unknown power-up"
+	else:
+		var result: Array = _try_activate_slot(idx, kind)
+		if not bool(result[0]):
+			reason = str(result[1])
+		else:
+			p.player_sync.send_authoritative_snapshot()
+			_send_activation_result(sender, true, kind, "")
+			return
+	_send_activation_result(sender, false, kind, reason)
+
+
+func _send_activation_result(peer_id: int, accepted: bool, kind: int, reason: String) -> void:
+	p.rpc_id(peer_id, "powerup_activation_result", accepted, kind, reason, {
+		"sb": p.stored_boosts.duplicate(),
+		"ab": p.active_boost_kind,
+		"shd": p.shield_timer,
+		"spd": p.speed_timer,
+		"jb": p.jetpack_boost_timer,
+		"inv": p.invisibility_timer,
+		"fuel": p.fuel,
+	})
+
+
+func powerup_activation_result(accepted: bool, kind: int, reason: String, state: Dictionary) -> void:
+	if p.multiplayer.get_remote_sender_id() != 1 or not p.is_local_player():
+		return
+	if state.size() != 7 or reason.length() > 96:
+		return
+	for key in ["sb", "ab", "shd", "spd", "jb", "inv", "fuel"]:
+		if not state.has(key):
+			return
+	var boosts_value = state.get("sb")
+	if typeof(boosts_value) != TYPE_ARRAY or boosts_value.size() > MAX_STORED_BOOSTS:
+		return
+	var boosts: Array[int] = []
+	for value in boosts_value:
+		if typeof(value) != TYPE_INT:
+			return
+		var boost_kind := int(value)
+		if boost_kind not in [8, 9, 10, 11, 12, 13] or boosts.has(boost_kind):
+			return
+		boosts.append(boost_kind)
+	for key in ["ab", "shd", "spd", "jb", "inv", "fuel"]:
+		if typeof(state[key]) not in [TYPE_INT, TYPE_FLOAT]:
+			return
+	var active := int(state["ab"])
+	var shield := float(state["shd"])
+	var speed := float(state["spd"])
+	var jetpack := float(state["jb"])
+	var invisibility := float(state["inv"])
+	var fuel := float(state["fuel"])
+	if active not in [0, 8, 9, 10, 13]:
+		return
+	for timer in [shield, speed, jetpack, invisibility, fuel]:
+		if not is_finite(timer) or timer < 0.0:
+			return
+	if shield > SHIELD_DURATION or speed > SPEED_DURATION or jetpack > JETPACK_BOOST_DURATION or invisibility > INVISIBILITY_DURATION or fuel > p.FUEL_MAX:
+		return
+	if accepted and kind not in [8, 9, 10, 11, 12, 13]:
+		return
+	_activation_pending = false
+	_activation_pending_left = 0.0
+	p.stored_boosts = boosts
+	p.active_boost_kind = active
+	p.shield_timer = shield
+	p.speed_timer = speed
+	p.jetpack_boost_timer = jetpack
+	p.invisibility_timer = invisibility
+	p.fuel = fuel
+	if accepted:
+		match kind:
+			8:
+				p._play_sound("shield")
+			9:
+				p._play_sound("speed")
+			10:
+				p._play_sound("jetpack_boost")
+			11:
+				p._fx_flash_kind = 11
+				p._fx_flash_timer = 0.8
+				p._play_sound("wind")
+				_pu_feed("Wind Blast!")
+			12:
+				p._fx_flash_kind = 12
+				p._fx_flash_timer = 0.8
+				_pu_feed("Thunder Strike!")
+			13:
+				p._play_sound("invis")
+	else:
+		_pu_feed(reason)
 
 
 # Fire an instant power-up. Wind Blast sweeps the
 # enemy on the activator's platform into a tornado and throws them
 # down (no damage); Thunder Strike halves that enemy's current
-# health. Wind/thunder are host-authoritative: a client asks the
-# host with an RPC, passing the target the tap already picked (in
-# the sim the peer IS the host).
+# health. In network play the client requests activation by slot;
+# the host selects and validates the target before applying it.
 # QA-132: wind + thunder announce themselves in the feed, so the
 # player sees the activation even when no enemy is in range.
 # QA-143 (v4.0): _apply_instant returns whether the blast actually
@@ -209,7 +368,6 @@ func _apply_instant(kind: int, target: Node2D = null) -> bool:
 			if p.multiplayer.is_server():
 				if _do_wind_blast(target):
 					return true
-				p.apply_powerup(kind) # host validation failed: refund the slot
 				return false
 			elif target != null:
 				p.rpc_id(1, "request_wind_blast", int(target.peer_id))
@@ -225,7 +383,6 @@ func _apply_instant(kind: int, target: Node2D = null) -> bool:
 			if p.multiplayer.is_server():
 				if _do_thunder_strike(target):
 					return true
-				p.apply_powerup(kind) # host validation failed: refund the slot
 				return false
 			elif target != null:
 				p.rpc_id(1, "request_thunder_strike", int(target.peer_id))
@@ -263,6 +420,8 @@ func request_weapon_drop(kind: int, pos: Vector2) -> void:
 	if sender != 0 and sender != p.get_multiplayer_authority():
 		return
 	if kind < 0 or kind > 4:
+		return
+	if not is_finite(pos.x) or not is_finite(pos.y) or pos.distance_to(p.global_position) > 250.0:
 		return
 	var game = p.get_game_node()
 	if game == null:
@@ -427,6 +586,10 @@ func _activate_boost(kind: int) -> void:
 # themselves (tap-to-activate only, QA-119). A carrier's stored
 # boost waits in its slot until the player taps it after the drop.
 func _tick_boost_timers(delta: float) -> void:
+	if _activation_pending:
+		_activation_pending_left = maxf(0.0, _activation_pending_left - delta)
+		if _activation_pending_left <= 0.0:
+			_activation_pending = false
 	p.shield_timer = maxf(0.0, p.shield_timer - delta)
 	p.speed_timer = maxf(0.0, p.speed_timer - delta)
 	p.jetpack_boost_timer = maxf(0.0, p.jetpack_boost_timer - delta)

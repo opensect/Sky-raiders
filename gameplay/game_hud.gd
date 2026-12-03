@@ -11,6 +11,14 @@ extends RefCounted
 var g # the owner (game.gd)
 
 const POWERUP_NAMES := {8: "Shield", 9: "Speed Boost", 10: "Jetpack Boost", 11: "Wind Blast", 12: "Thunder Strike", 13: "Invisibility"}
+const POWERUP_TIPS := {
+	8: "Blocks damage for 7s.",
+	9: "Increases movement speed for 8s.",
+	10: "Refills jetpack fuel and boosts it for 15s.",
+	11: "Sweeps an enemy from your platform.",
+	12: "Strikes an enemy on your platform for half their health.",
+	13: "Makes you hard to see for 10s.",
+}
 
 
 func _init(owner) -> void:
@@ -76,6 +84,8 @@ func _update_hud(delta: float) -> void:
 	if lp == null:
 		if not g._join_failed:
 			g.message_label.text = "Connecting..." if g.multiplayer.is_server() == false else "Starting..."
+		if g._kill_feed_list != null:
+			g._kill_feed_list.visible = g.message_label.text.is_empty()
 		return
 	g.hp_bar.set_values(lp.health, 100, false)
 	g.fuel_bar.set_values(lp.fuel, PhysicsConfig.FUEL_MAX, false) # QA-132: max is 405, not 100
@@ -124,6 +134,9 @@ func _update_hud(delta: float) -> void:
 			g.message_label.text = "Waiting for other players..."
 	else:
 		g.message_label.text = ""
+	# Do not let kill/CTF chips cover the centered join/respawn message.
+	if g._kill_feed_list != null:
+		g._kill_feed_list.visible = g.message_label.text.is_empty()
 
 
 func _get_local_player():
@@ -149,14 +162,14 @@ func _update_skyfall_hud() -> void:
 		fl.visible = is_ctf
 		if is_ctf and i < g._ctf_flags.size():
 			var d: Dictionary = g._ctf_flags[i]
-			var team_name := "RED" if i == 0 else "BLUE"
+			var team_name := "R" if i == 0 else "B"
 			var carrier := int(d.get("carrier", -1))
 			if carrier >= 0:
-				fl.text = "⚑ %s: carried by %s" % [team_name, g.game_match._player_name(carrier)]
+				fl.text = "⚑ %s: %s" % [team_name, g.game_match._player_name(carrier)]
 			elif bool(d.get("dropped", false)):
-				fl.text = "⚑ %s: DROPPED" % team_name
+				fl.text = "⚑ %s: dropped" % team_name
 			else:
-				fl.text = "⚑ %s: at summit" % team_name
+				fl.text = "⚑ %s: summit" % team_name
 	if g._sf_slot_panel != null:
 		g._sf_slot_panel.visible = has_powerups and not dialog_open
 	if g._sf_active_boost_label != null:
@@ -175,6 +188,7 @@ func _update_skyfall_hud() -> void:
 	var stored: Array = lp.get("stored_boosts")
 	var ab0 := int(lp.get("active_boost_kind"))
 	var carrying := int(lp.get("carrying_flag")) != 0
+	var activation_pending := lp.player_powerups._activation_pending
 	for i in g._sf_slot_buttons.size():
 		var btn: Button = g._sf_slot_buttons[i]
 		if i < stored.size():
@@ -188,7 +202,14 @@ func _update_skyfall_hud() -> void:
 			btn.disabled = false
 			btn.modulate = Color(0.62, 0.66, 0.72) if blocked else Color.WHITE
 			var power_name: String = str(POWERUP_NAMES.get(kind, "Power-up"))
-			btn.tooltip_text = "%s — tap to activate%s" % [power_name, " (another boost is active)" if ab0 != 0 and timed else (" (drop the flag first)" if carrying and timed else "")]
+			var restriction := ""
+			if timed and ab0 != 0:
+				restriction = " Another boost is active."
+			elif timed and carrying:
+				restriction = " Drop the flag before using it."
+			elif kind in [11, 12]:
+				restriction = " Needs an enemy on your platform."
+			btn.tooltip_text = "%s — %s Tap to activate.%s%s" % [power_name, POWERUP_TIPS.get(kind, ""), restriction, " Waiting for host confirmation." if activation_pending else ""]
 		else:
 			btn.icon = GameAssets.SF_TEX_SLOT[i]
 			btn.disabled = true
@@ -230,15 +251,15 @@ func _update_skyfall_hud() -> void:
 		var trail = g._sf_trailing_team()
 		g._sf_comeback_label.visible = is_sf and g.game_mode == 4 and trail >= 0
 		if g._sf_comeback_label.visible:
-			g._sf_comeback_label.text = "COMEBACK: %s gets help — elevator + extra power-ups" % ("RED" if trail == 0 else "BLUE")
+			g._sf_comeback_label.text = "COMEBACK: %s boost active" % ("RED" if trail == 0 else "BLUE")
 	if g._sf_event_label != null:
 		var ev_txt := ""
 		if g._sf_event_active == "route_shift":
-			ev_txt = "EVENT: ROUTE SHIFT — wind reversed! %ds" % int(ceil(g._sf_event_time_left))
+			ev_txt = "WIND REVERSED %ds" % int(ceil(g._sf_event_time_left))
 		elif g._sf_event_active != "":
-			ev_txt = "EVENT: %s!" % g._sf_event_active.to_upper().replace("_", " ")
+			ev_txt = g._sf_event_active.to_upper().replace("_", " ")
 		elif g._sf_storm_active:
-			ev_txt = "SUMMIT STORM! %ds" % int(ceil(g._sf_storm_time_left))
+			ev_txt = "SUMMIT STORM %ds" % int(ceil(g._sf_storm_time_left))
 		g._sf_event_label.visible = is_sf and ev_txt != ""
 		g._sf_event_label.text = ev_txt
 	# QA-114 (v3.9): height bar — live dots for every living player

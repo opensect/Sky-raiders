@@ -97,8 +97,7 @@ func _update_skyfall(delta: float) -> void:
 	g.skyfall_hazards._sf_update_pendulums(delta)
 	# --- QA-145 (v4.1, Worker T): proximity mines. ---
 	g.skyfall_hazards._sf_update_mines(delta)
-	# --- Dynamic scenery (QA-115): clouds, waterfall, helicopter,
-	# gears, steam, storm lightning — scenery only. ---
+	# --- Localized gameplay FX + wind telegraphs. ---
 	_update_skyfall_scenery(delta)
 	# --- Barricade respawn (host only; clients get the RPC). ---
 	if g.multiplayer.is_server():
@@ -560,8 +559,6 @@ func _sf_update_strike(delta: float) -> void:
 					break
 			_sf_spawn_shockwave(pos)
 			_sf_play_hazard_sound("thunder", pos, 1400.0)
-			if g._sf_scenery.get("flash") != null:
-				g._sf_scenery["flash_alpha"] = 0.15
 		return
 	g._sf_strike_timer -= delta
 	if g._sf_strike_timer > 0.0:
@@ -645,8 +642,6 @@ func _sf_update_strike_l4(delta: float) -> void:
 					break
 			_sf_spawn_shockwave(pos)
 			_sf_play_hazard_sound("thunder", pos, 1400.0)
-			if g._sf_scenery.get("flash") != null:
-				g._sf_scenery["flash_alpha"] = 0.15
 		return
 	g._sf_strike_l4_timer -= delta
 	if g._sf_strike_l4_timer > 0.0:
@@ -884,47 +879,6 @@ func _update_skyfall_scenery(delta: float) -> void:
 	# functions of _sf_match_time + delta), so all phones agree.
 	if g._sf_scenery.is_empty():
 		return
-	for c in g._sf_scenery.get("clouds", []):
-		var node: Node2D = c["node"]
-		node.position.x += float(c["speed"]) * delta
-		if node.position.x > 3800.0:
-			node.position.x = -400.0
-	for st in g._sf_scenery.get("streaks", []):
-		var line := st as Line2D
-		var pts: PackedVector2Array = line.points
-		pts[0].y += 140.0 * delta
-		pts[1].y += 140.0 * delta
-		if pts[0].y > 10480.0:
-			pts[0].y = 9320.0
-			pts[1].y = 9420.0
-		line.points = pts
-	var heli: Node2D = g._sf_scenery.get("heli")
-	if heli != null:
-		heli.position.x += 55.0 * delta
-		if heli.position.x > 3800.0:
-			heli.position.x = -200.0
-			heli.position.y = 420.0 + randf() * 300.0
-	# Distant lightning: only during the Summit Storm, at random
-	# 2-5 s gaps — a brief pale flash over the sky.
-	if g._sf_storm_active:
-		g._sf_scenery["flash_timer"] = float(g._sf_scenery.get("flash_timer", 3.0)) - delta
-		if float(g._sf_scenery.get("flash_timer", 0.0)) <= 0.0:
-			g._sf_scenery["flash_timer"] = randf_range(2.0, 5.0)
-			g._sf_scenery["flash_alpha"] = 0.10
-		var fa = float(g._sf_scenery.get("flash_alpha", 0.0))
-		if fa > 0.0:
-			fa = maxf(0.0, fa - delta * 0.8)
-			g._sf_scenery["flash_alpha"] = fa
-		var flash: Polygon2D = g._sf_scenery.get("flash")
-		if flash != null:
-			var fcol: Color = flash.color
-			fcol.a = fa
-			flash.color = fcol
-	elif g._sf_scenery.get("flash") != null:
-		var flash2: Polygon2D = g._sf_scenery.get("flash")
-		var fcol2: Color = flash2.color
-		fcol2.a = 0.0
-		flash2.color = fcol2
 	# QA-126 (v3.11): one-shot shockwave rings (lightning strikes) —
 	# expand + fade over 0.5 s, then free.
 	var shots: Array = g._sf_scenery.get("one_shots", [])
@@ -941,40 +895,16 @@ func _update_skyfall_scenery(delta: float) -> void:
 		if t >= 0.5:
 			node.queue_free()
 			shots.remove_at(i)
-	# QA-129 (v3.11): per-level weather + ambient life animation.
+	# Animate only the pennant and temporary wind telegraphs.
 	_update_skyfall_weather(delta)
 
 
 func _update_skyfall_weather(delta: float) -> void:
-	# Animate the QA-129 weather + ambient life. Pure functions of
-	# the match clock + delta (no gameplay reads), so all peers agree.
-	# QA-132: the leaves / steam / snow / storm-cloud / mid-cloud /
-	# bird / portal / whirl / arc loops are gone with the items.
+	# These lightweight gameplay cues are pure functions of the match
+	# clock + delta, so all peers agree on the telegraph timing.
 	var w: Dictionary = g._sf_scenery.get("weather", {})
 	if w.is_empty():
 		return
-	for d in w.get("dust", []):
-		var n: Node2D = d["node"]
-		n.position.x += float(d["speed"]) * delta
-		if n.position.x > 3400.0:
-			n.position.x = 0.0
-	for dr in w.get("drips", []):
-		var n2: Node2D = dr
-		n2.position.y += 55.0 * delta
-		if n2.position.y > 8900.0:
-			n2.position.y = 7300.0
-	for r in w.get("rain", []):
-		var n8: Node2D = r
-		n8.visible = g._sf_storm_active
-		if g._sf_storm_active:
-			n8.position.y += 700.0 * delta
-			if n8.position.y > 3500.0:
-				n8.position.y = 0.0
-	var dark: Polygon2D = w.get("storm_dark")
-	if dark != null:
-		var dc: Color = dark.color
-		dc.a = lerpf(dc.a, 0.25 if g._sf_storm_active else 0.0, clampf(delta * 2.0, 0.0, 1.0))
-		dark.color = dc
 	for fi in (w.get("flags", []) as Array).size():
 		var pen: Polygon2D = (w.get("flags", []) as Array)[fi]
 		var skew = sin(g._sf_match_time * 3.0 + float(fi) * 2.0) * 6.0

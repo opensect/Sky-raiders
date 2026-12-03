@@ -778,8 +778,13 @@ func _phys_c_camera() -> Array:
 
 
 func _phys_c_pool() -> Array:
-	var ok: bool = g.bullet_pool.pool_size() == 160 and g.bullet_pool.active_count() == 0
-	return [ok, "bullet pool size=%d active=%d (want 160 / 0)" % [g.bullet_pool.pool_size(), g.bullet_pool.active_count()]]
+	var first = g.bullet_pool.obtain()
+	g.bullet_pool.release(first)
+	var reused = g.bullet_pool.obtain()
+	var reused_same: bool = first == reused
+	g.bullet_pool.release(reused)
+	var ok: bool = g.bullet_pool.pool_size() == 160 and g.bullet_pool.active_count() == 0 and reused_same
+	return [ok, "bullet pool size=%d active=%d reused_same=%s" % [g.bullet_pool.pool_size(), g.bullet_pool.active_count(), str(reused_same)]]
 
 
 func _phys_c_version() -> Array:

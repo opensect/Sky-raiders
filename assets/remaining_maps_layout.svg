@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="390" viewBox="0 0 1220 390" role="img" aria-labelledby="title desc">
+  <title id="title">Neon City, Volcanic Cavern and Pirate Island layout review</title>
+  <desc id="desc">Three map schematics showing platforms, team spawns, pickups, hazards, and recent competitive layout improvements.</desc>
+  <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern><style>
+    text{font-family:Arial,sans-serif;fill:#edf2fb}.title{font-size:20px;font-weight:bold}.sub{font-size:12px;fill:#b8c5d8}.map{fill:#101827;stroke:#708096;stroke-width:2}.platform{fill:#bdcad8}.new{fill:#54e0ce}.haz{fill:#ff7655}.pickup{fill:#ffd46a}.red{fill:#f07878}.blue{fill:#68aaff}.line{stroke:#d8e2ef;stroke-width:2}.note{font-size:12px;fill:#d2dded}
+  </style></defs>
+  <rect width="1220" height="390" fill="#090e19"/>
+  <text x="28" y="32" class="title">THREE ARENAS · SOURCE LAYOUT REVIEW</text>
+  <text x="28" y="52" class="sub">World coordinates compressed to fit. Cyan = recent route/cover decision · orange = active Volcanic hazard · dots = spawn/pickup anchors.</text>
+  <!-- Neon City -->
+  <g transform="translate(28 78)">
+    <text x="0" y="0" class="title">NEON CITY</text><text x="0" y="18" class="sub">3400 × 1800 · 18 platforms · keep</text>
+    <rect x="0" y="28" width="340" height="180" rx="8" class="map"/><rect x="0" y="28" width="340" height="180" rx="8" fill="url(#grid)"/>
+    <g transform="translate(0 28) scale(.1)">
+      <g class="platform"><rect x="0" y="1752" width="1450" height="48"/><rect x="1950" y="1752" width="1450" height="48"/><rect x="150" y="1580" width="420" height="48"/><rect x="850" y="1580" width="650" height="48"/><rect x="2830" y="1580" width="420" height="48"/><rect x="1500" y="1580" width="400" height="48"/><rect x="1900" y="1580" width="930" height="48"/><rect x="1300" y="1400" width="800" height="48"/><rect x="250" y="1100" width="520" height="48"/><rect x="2630" y="1100" width="520" height="48"/><rect x="850" y="1280" width="320" height="48"/><rect x="2180" y="1250" width="320" height="48"/><rect x="1050" y="950" width="300" height="48"/><rect x="2050" y="950" width="300" height="48"/><rect x="400" y="800" width="380" height="48"/><rect x="2620" y="800" width="380" height="48"/></g>
+      <rect x="1400" y="1120" width="600" height="48" class="new"/>
+      <g fill="#f07878"><circle cx="300" cy="1718" r="28"/><circle cx="900" cy="1718" r="28"/><circle cx="350" cy="1546" r="28"/><circle cx="1000" cy="1246" r="28"/><circle cx="500" cy="1066" r="28"/><circle cx="580" cy="766" r="28"/></g>
+      <g fill="#68aaff"><circle cx="2550" cy="1718" r="28"/><circle cx="3100" cy="1718" r="28"/><circle cx="3000" cy="1546" r="28"/><circle cx="2330" cy="1216" r="28"/><circle cx="2900" cy="1066" r="28"/><circle cx="2800" cy="766" r="28"/></g>
+      <g fill="#ffd46a"><circle cx="600" cy="1722" r="32"/><circle cx="2800" cy="1722" r="32"/><circle cx="500" cy="1550" r="32"/><circle cx="1700" cy="1370" r="32"/><circle cx="3000" cy="1550" r="32"/><circle cx="1700" cy="1550" r="32"/></g>
+    </g>
+    <text x="0" y="230" class="note">Center step + lower catch make the base gap recoverable.</text>
+  </g>
+  <!-- Volcanic Cavern -->
+  <g transform="translate(440 78)">
+    <text x="0" y="0" class="title">VOLCANIC CAVERN</text><text x="0" y="18" class="sub">3000 × 1500 · separated starts</text>
+    <rect x="0" y="28" width="300" height="150" rx="8" class="map"/><rect x="0" y="28" width="300" height="150" rx="8" fill="url(#grid)"/>
+    <g transform="translate(0 28) scale(.1)">
+      <g class="platform"><rect x="0" y="1452" width="1000" height="48"/><rect x="1250" y="1452" width="500" height="48"/><rect x="2000" y="1452" width="1000" height="48"/><rect x="250" y="1280" width="420" height="48"/><rect x="1300" y="1280" width="460" height="48"/><rect x="2350" y="1280" width="420" height="48"/><rect x="670" y="1280" width="630" height="48"/><rect x="1760" y="1280" width="590" height="48"/><rect x="100" y="1110" width="240" height="48"/><rect x="700" y="1110" width="360" height="48"/><rect x="1800" y="1110" width="360" height="48"/><rect x="1060" y="1110" width="740" height="48"/><rect x="2700" y="1110" width="276" height="48"/><rect x="450" y="940" width="320" height="48"/><rect x="1250" y="940" width="400" height="48"/><rect x="2050" y="940" width="320" height="48"/><rect x="800" y="770" width="320" height="48"/><rect x="1900" y="770" width="320" height="48"/><rect x="300" y="600" width="260" height="48"/><rect x="1200" y="600" width="360" height="48"/><rect x="2500" y="600" width="260" height="48"/></g>
+      <rect x="1000" y="1400" width="250" height="100" class="haz"/><rect x="1750" y="1400" width="250" height="100" class="haz"/>
+      <g fill="#ff9a73"><rect x="900" y="1196" width="140" height="84"/><rect x="1950" y="1196" width="140" height="84"/><rect x="1290" y="1026" width="220" height="84"/><rect x="160" y="1026" width="120" height="84"/><rect x="1200" y="516" width="120" height="84"/></g>
+      <g fill="#f07878"><circle cx="300" cy="1418" r="32"/><circle cx="600" cy="1418" r="32"/><circle cx="450" cy="1246" r="32"/><circle cx="850" cy="1246" r="32"/><circle cx="600" cy="906" r="32"/><circle cx="950" cy="736" r="32"/></g>
+      <g fill="#68aaff"><circle cx="2700" cy="1418" r="32"/><circle cx="2400" cy="1418" r="32"/><circle cx="2550" cy="1246" r="32"/><circle cx="2150" cy="1246" r="32"/><circle cx="2200" cy="906" r="32"/><circle cx="2050" cy="736" r="32"/></g>
+    </g>
+    <text x="0" y="200" class="note">Spawn halves now separated; traps and lava stay unchanged.</text>
+  </g>
+  <!-- Pirate Island -->
+  <g transform="translate(800 78)">
+    <text x="0" y="0" class="title">PIRATE ISLAND</text><text x="0" y="18" class="sub">3000 × 1500 · paired summit starts/loot</text>
+    <rect x="0" y="28" width="300" height="150" rx="8" class="map"/><rect x="0" y="28" width="300" height="150" rx="8" fill="url(#grid)"/>
+    <g transform="translate(0 28) scale(.1)">
+      <g class="platform"><rect x="0" y="1452" width="3000" height="48"/><rect x="100" y="1280" width="350" height="48"/><rect x="450" y="1280" width="300" height="48"/><rect x="350" y="1110" width="320" height="48"/><rect x="600" y="940" width="300" height="48"/><rect x="900" y="940" width="600" height="48"/><rect x="1500" y="940" width="900" height="48"/><rect x="850" y="770" width="280" height="48"/><rect x="1050" y="600" width="260" height="48"/><rect x="1400" y="1110" width="400" height="48"/><rect x="1800" y="1110" width="200" height="48"/><rect x="1500" y="1280" width="300" height="48"/><rect x="2050" y="1280" width="550" height="48"/><rect x="2000" y="1110" width="650" height="48"/><rect x="2400" y="940" width="300" height="48"/><rect x="2550" y="770" width="240" height="48"/><rect x="2400" y="600" width="260" height="48"/></g>
+      <g class="new"><rect x="1280" y="900" width="40" height="40"/><rect x="1980" y="900" width="40" height="40"/><rect x="2510" y="570" width="40" height="40"/></g>
+      <g fill="#f07878"><circle cx="300" cy="1418" r="32"/><circle cx="250" cy="1246" r="32"/><circle cx="500" cy="1076" r="32"/><circle cx="750" cy="906" r="32"/><circle cx="950" cy="736" r="32"/><circle cx="1450" cy="1076" r="32"/></g>
+      <g fill="#68aaff"><circle cx="2700" cy="1418" r="32"/><circle cx="2200" cy="1246" r="32"/><circle cx="2200" cy="1076" r="32"/><circle cx="2550" cy="906" r="32"/><circle cx="2650" cy="736" r="32"/><circle cx="1900" cy="1418" r="32"/></g>
+      <g fill="#ffd46a"><circle cx="600" cy="1422" r="35"/><circle cx="2910" cy="1422" r="35"/><circle cx="2600" cy="570" r="35"/><circle cx="1500" cy="1080" r="35"/><circle cx="2550" cy="910" r="35"/><circle cx="1150" cy="570" r="35"/></g>
+    </g>
+    <text x="0" y="200" class="note">Bridge crates break long sightlines; equal loot on summits.</text>
+  </g>
+  <g transform="translate(28 350)"><rect x="0" y="-13" width="14" height="9" class="platform"/><text x="20" y="-5" class="sub">landings</text><rect x="112" y="-13" width="14" height="9" class="new"/><text x="132" y="-5" class="sub">new cover/route cue</text><circle cx="280" cy="-9" r="5" class="red"/><text x="290" y="-5" class="sub">west team</text><circle cx="375" cy="-9" r="5" class="blue"/><text x="385" y="-5" class="sub">east team</text><circle cx="478" cy="-9" r="5" class="pickup"/><text x="488" y="-5" class="sub">weapon pickup</text><rect x="590" y="-13" width="14" height="9" class="haz"/><text x="610" y="-5" class="sub">Volcanic hazard</text></g>
+</svg>
