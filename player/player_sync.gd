@@ -219,8 +219,8 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	if p.multiplayer.is_server() and sender > 0:
 		_accept_owner_input(snap, sender, packet_aim, now)
 		return
-	p.sync_position = pos
-	p.sync_velocity = vel
+	p.sync_position = packet_pos
+	p.sync_velocity = packet_vel
 	p.aim_angle = wrapf(packet_aim, -PI, PI)
 	var packet_facing := int(snap.get("face", p.facing))
 	p.facing = -1 if packet_facing < 0 else 1
@@ -317,7 +317,7 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	if int(snap.get("prot", 0)) == 1:
 		p._spawn_protect_timer = p.SPAWN_PROTECTION
 	if p.is_local_player():
-		p.player_sync.apply_authoritative_correction(pos, vel, seq)
+		p.player_sync.apply_authoritative_correction(packet_pos, packet_vel, seq)
 		return
 	# QA-068: a snapshot arriving after a long silence (>0.5 s) or
 	# into an empty buffer is a re-placement (join / rejoin / long
@@ -326,7 +326,7 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	if p._snapshots.is_empty() or now - p._last_snap_receipt > 0.5:
 		p._snap_resync = true
 	p._last_snap_receipt = now
-	p._snapshots.append({"t": sender_t, "p": pos, "v": vel, "rt": now})
+	p._snapshots.append({"t": sender_t, "p": packet_pos, "v": packet_vel, "rt": now})
 	# Prune by sender-time age (>1 s behind the newest snapshot is
 	# useless) as well as by count, so a burst of arrivals cannot
 	# evict the snapshots the render time still needs.

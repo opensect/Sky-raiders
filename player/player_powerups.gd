@@ -39,7 +39,7 @@ var _activation_pending_left := 0.0
 # Skyfall wind zones (Vector2.ZERO on every other map).
 const SHIELD_DURATION := 7.0 # QA-119: was 6.0 (user 2026-11-20 ~20:48)
 const SPEED_DURATION := 8.0 # QA-132: was 7.0 (speed is now x1.5, see below)
-const JETPACK_BOOST_DURATION := 15.0 # QA-119: was 7.0 (user 2026-11-20 ~20:48)
+const JETPACK_BOOST_DURATION := 10.0 # was 15.0 — 15 s was too dominant; 10 s is still impactful
 const INVISIBILITY_DURATION := 10.0 # QA-119: user corrected 4 -> 10 s (2026-11-20 ~20:49)
 const MAX_STORED_BOOSTS := 3
 # QA-143: reference gun slots - the rifle plus at most ONE extra gun
@@ -49,7 +49,7 @@ const MAX_SLOT_EXTRAS := 1
 const TIMED_BOOST_KINDS: Array[int] = [8, 9, 10, 13] # shield, speed, jetpack, invisibility
 const PU_NAMES := {8: "Shield", 9: "Speed Boost", 10: "Jetpack Boost", 11: "Wind Blast", 12: "Thunder Strike", 13: "Invisibility"} # QA-132: feed messages
 const WIND_SWEEP_TIME := 0.7 # QA-135: tornado pulls the victim in for 0.7 s, then throws them down
-const WIND_THROW_DOWN := 950.0 # QA-135: throw-down velocity (falls below the platform)
+const WIND_THROW_DOWN := 700.0 # was 950 — 950 was too punishing; 700 still clears the platform edge
 const WIND_THROW_SIDE := 700.0 # QA-135: throw sideways velocity — toward the NEAREST platform edge, so the victim actually leaves the platform (a downward velocity alone is blocked by the floor)
 
 
@@ -199,7 +199,7 @@ func activate_slot(idx: int) -> bool:
 		if _activation_pending:
 			return false
 		_activation_pending = true
-		_activation_pending_left = 1.5
+		_activation_pending_left = 2.5 # was 1.5 — extra time for laggy LAN hosts to respond
 		p.rpc_id(1, "request_powerup_activation", idx, kind)
 		return true
 	var result: Array = _try_activate_slot(idx, kind)
@@ -554,9 +554,9 @@ func _do_thunder_strike(target: Node2D) -> bool:
 	# host copy, or the strike never lands in the sim.
 	var auth := int(target.get_multiplayer_authority())
 	if auth == p.multiplayer.get_unique_id() or not p.multiplayer.get_peers().has(auth):
-		target.take_hit(dmg, p.peer_id, dir, 150.0, game.next_damage_event_id())
+		target.take_hit(dmg, p.peer_id, dir, 250.0, game.next_damage_event_id())
 	else:
-		target.rpc_id(auth, "take_hit", dmg, p.peer_id, dir, 150.0, game.next_damage_event_id())
+		target.rpc_id(auth, "take_hit", dmg, p.peer_id, dir, 250.0, game.next_damage_event_id()) # was 150 — too weak to feel impactful
 	return true
 
 

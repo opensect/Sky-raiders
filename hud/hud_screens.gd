@@ -52,7 +52,14 @@ func _build_pause_menu() -> void:
 	title.add_theme_font_override("font", g.FONT_TITLE)
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", g.UI_FONT)
+	title.add_theme_color_override("font_outline_color", Color(0.0, 0.898, 1.0, 0.3))
+	title.add_theme_constant_override("outline_size", 3)
 	box.add_child(title)
+	var title_div := ColorRect.new()
+	title_div.color = Color(0.0, 0.898, 1.0, 0.25)
+	title_div.custom_minimum_size = Vector2(0, 1)
+	title_div.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(title_div)
 	g._pause_info_label = Label.new()
 	g._pause_info_label.text = ""
 	g._pause_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -160,7 +167,14 @@ func _build_end_screen() -> void:
 	g.end_title.add_theme_font_override("font", g.FONT_TITLE)
 	g.end_title.add_theme_font_size_override("font_size", 34)
 	g.end_title.add_theme_color_override("font_color", g.UI_FONT)
+	g.end_title.add_theme_color_override("font_outline_color", Color(0.0, 0.898, 1.0, 0.3))
+	g.end_title.add_theme_constant_override("outline_size", 3)
 	box.add_child(g.end_title)
+	var end_div := ColorRect.new()
+	end_div.color = Color(0.0, 0.898, 1.0, 0.25)
+	end_div.custom_minimum_size = Vector2(0, 1)
+	end_div.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(end_div)
 	g.end_list = _scrollable_rows(box, 0.27, 190.0, 4)
 	g.end_rematch_btn = Button.new()
 	g.end_rematch_btn.text = "Rematch"
@@ -208,7 +222,14 @@ func _build_scoreboard() -> void:
 	title.add_theme_font_override("font", g.FONT_TITLE)
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", g.UI_FONT)
+	title.add_theme_color_override("font_outline_color", Color(0.0, 0.898, 1.0, 0.3))
+	title.add_theme_constant_override("outline_size", 3)
 	box.add_child(title)
+	var title_div := ColorRect.new()
+	title_div.color = Color(0.0, 0.898, 1.0, 0.25)
+	title_div.custom_minimum_size = Vector2(0, 1)
+	title_div.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(title_div)
 	var sub := Label.new()
 	sub.text = "%s  •  %s" % [GameData.MODE_NAMES[g.game_mode], GameData.MAP_NAMES[g.map_id]]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

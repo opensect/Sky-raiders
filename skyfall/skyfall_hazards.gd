@@ -22,7 +22,7 @@ func _sf_update_collapsing(delta: float) -> void:
 		if state == "idle":
 			if g.skyfall_dynamics._sf_player_standing_on(rect):
 				c["state"] = "shaking"
-				c["timer"] = 0.8
+				c["timer"] = 1.2 # was 0.8 — extra 0.4 s reaction time on mobile
 		elif state == "shaking":
 			# Shake the tile sprites; the shape stays solid.
 			var t := float(c.get("timer", 0.0)) - delta
@@ -51,7 +51,7 @@ func _sf_update_collapsing(delta: float) -> void:
 				(s as Sprite2D).offset = Vector2(0, (0.6 - t) * 120.0)
 			if t <= 0.0:
 				c["state"] = "gone"
-				c["timer"] = 8.0
+				c["timer"] = 6.0 # was 8.0 — shorter respawn keeps the platform relevant
 				for s in c["sprites"]:
 					(s as Sprite2D).visible = false
 		elif state == "gone":
@@ -88,7 +88,7 @@ func _sf_update_trapdoors(delta: float) -> void:
 					(s as Sprite2D).modulate = Color.WHITE.lerp(Color(1.0, 0.52, 0.22), warning * pulse)
 				if t >= 1.25:
 					td["state"] = "open"
-					td["timer"] = 4.0
+					td["timer"] = 3.0 # was 4.0 — 3 s open is enough without camping the gap
 					if td["shape"] != null:
 						(td["shape"] as CollisionShape2D).set_deferred("disabled", true)
 					for s in td["sprites"]:
@@ -141,7 +141,7 @@ func _sf_update_rocks(delta: float) -> void:
 				node.queue_free()
 				g._sf_rocks.remove_at(i)
 			continue
-		var vel := float(r.get("vel", 0.0)) + 1400.0 * delta
+		var vel := maxf(200.0, float(r.get("vel", 0.0)) + 1400.0 * delta) # min 200 so rocks are visible longer before impact
 		r["vel"] = vel
 		var prev_y: float = node.position.y
 		node.position.y += vel * delta

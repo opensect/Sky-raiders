@@ -19,7 +19,8 @@ from PIL import Image
 _HERE = os.path.dirname(os.path.abspath(__file__))
 GD = os.path.join(_HERE, "game.gd")
 ASSETS = os.path.join(_HERE, "assets")
-src = open(GD).read()
+with open(GD) as _f:
+    src = _f.read()
 
 # --- texture sizes for decor kinds (from DECOR_TEX preloads)
 tex = {}
@@ -31,7 +32,8 @@ decor_tex = dict(re.findall(r'"(\w+)": DECOR_(\w+),', src))
 for kind, const in decor_tex.items():
     if const in consts:
         p = consts[const].replace("assets/", ASSETS + "/")
-        tex[kind] = Image.open(p).size
+        with Image.open(p) as _img:
+            tex[kind] = _img.size
 # generic decor consts (crate etc.) are DECOR_CRATE-style names
 for kind, const in re.findall(r'"(\w+)": (DECOR_\w+),', src):
     pass
@@ -40,7 +42,8 @@ generic = {"crate": "assets/tiles/crate.png", "barrels": "assets/tiles/barrels.p
            "rock": "assets/tiles/rock.png", "bridge": "assets/tiles/wood_bridge.png",
            "column": "assets/tiles/stone_column.png"}
 for kind, path in generic.items():
-    tex[kind] = Image.open(ASSETS + "/" + path.split("assets/")[1]).size
+    with Image.open(os.path.join(ASSETS, path.split("assets/")[1])) as _img:
+        tex[kind] = _img.size
 
 solid = set(re.findall(r'const SOLID_DECOR_KINDS := \[(.*?)\]', src, re.S)[0].replace('"', '').replace(',', ' ').split())
 insets = dict((k, int(v)) for k, v in re.findall(r'"(\w+)": (\d+)', src[src.index("const DECOR_INSETS"):src.index("func _build_arena")]))

@@ -58,7 +58,8 @@ from scipy import ndimage
 
 
 def slice_one(sheet, name, x, y, w, h):
-    im = Image.open(os.path.join(SRC, sheet)).convert("RGB")
+    with Image.open(os.path.join(SRC, sheet)) as _src:
+        im = _src.convert("RGB")
     pad = 4
     x0 = max(0, x - pad); y0 = max(0, y - pad)
     x1 = min(im.width, x + w + pad); y1 = min(im.height, y + h + pad)
@@ -105,11 +106,12 @@ def verify_contact_sheet():
     for bgname, bg in [("magenta", (255, 0, 255)), ("darkgreen", (10, 60, 25))]:
         sheet = Image.new("RGB", (cols * cell, rows * cell), bg)
         for i, f in enumerate(files):
-            im = Image.open(os.path.join(OUT, f)).convert("RGBA")
+            with Image.open(os.path.join(OUT, f)) as _raw:
+                im = _raw.convert("RGBA")
             im.thumbnail((cell - 8, cell - 8))
             sheet.paste(im, ((i % cols) * cell + 4, (i // cols) * cell + 4), im)
-        sheet.save(f"/tmp/ironfall_contact_{bgname}.png")
-    print("contact sheets: /tmp/ironfall_contact_magenta.png, /tmp/ironfall_contact_darkgreen.png")
+        sheet.save(os.path.join(OUT, f"ironfall_contact_{bgname}.png"))
+    print(f"contact sheets saved to {OUT}")
 
 
 # ---------------------------------------------------------------- code-drawn

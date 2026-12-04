@@ -227,7 +227,7 @@ func _sf_update_comeback(delta: float) -> void:
 	if trail != g._sf_comeback_team:
 		if trail >= 0:
 			g._ctf_feed("COMEBACK: %s is behind — summit elevator running + extra power-ups at their base!" % ("RED" if trail == 0 else "BLUE"), Color(1.0, 0.8, 0.2))
-			g._sf_comeback_pu_timer = 5.0 # first bonus arrives fast
+	g._sf_comeback_pu_timer = 15.0 # was 5.0 — first bonus now arrives after 15 s, not instantly
 		g._sf_comeback_team = trail
 	if not g.multiplayer.is_server() or g.match_over or trail < 0:
 		return
@@ -455,7 +455,7 @@ func _sf_update_summit_elevator(delta: float) -> void:
 				se["timer"] = 0.0
 		"bottom":
 			body.position = Vector2(x, y_bot + 24.0)
-			if timer >= 6.0 or g._sf_summit_timer <= 0.0:
+			if timer >= 4.0 or g._sf_summit_timer <= 0.0: # was 6.0 — shorter bottom wait keeps the elevator useful
 				se["state"] = "docked" if g._sf_summit_timer <= 0.0 else "up"
 				se["timer"] = 0.0
 
@@ -744,7 +744,7 @@ func _sf_update_thunder_trap_l5(delta: float) -> void:
 		return
 	var pos: Vector2 = best.position + Vector2(0, 31)
 	var peer := int(best.get_multiplayer_authority())
-	g._sf_trap_l5 = {"peer": peer, "pos": pos, "timer": 0.6}
+	g._sf_trap_l5 = {"peer": peer, "pos": pos, "timer": 1.0} # was 0.6 — extra 0.4 s lets players step away from the trap
 	if g.has_method("show_thunder_trap_telegraph"):
 		g.rpc("show_thunder_trap_telegraph", pos)
 
@@ -963,10 +963,11 @@ func skyfall_wind_at(pos: Vector2) -> Vector2:
 
 
 func _sf_gust_active() -> bool:
-	# Bridge wind gust: 3 s of doubled wind every 15 s of match
-	# time. A pure function of the match clock, so host and clients
+	# Bridge wind gust: 4 s of doubled wind every 15 s of match
+	# time (was 3 s — extra second gives players time to react).
+	# A pure function of the match clock, so host and clients
 	# agree with no RPC.
-	return not g.match_over and not g._countdown_active and fmod(g._sf_match_time, 15.0) < 3.0
+	return not g.match_over and not g._countdown_active and fmod(g._sf_match_time, 15.0) < 4.0
 
 
 func _sf_play_hazard_sound(sound_name: String, pos: Vector2, max_dist: float) -> void:

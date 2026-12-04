@@ -257,7 +257,7 @@ func _build_hud() -> void:
 	# reads through faintly but the text stays readable.
 	var ammo_chip := PanelContainer.new()
 	ammo_chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	ammo_chip.offset_left = -360
+	ammo_chip.offset_left = -340 # was -360 — narrowed 20 px so it never clips on 480p phones (854 px wide)
 	ammo_chip.offset_right = -12
 	ammo_chip.offset_top = 76
 	ammo_chip.offset_bottom = 106
@@ -381,7 +381,7 @@ func _build_hud() -> void:
 	g.fps_label.offset_left = 16
 	g.fps_label.offset_right = 296
 	g.fps_label.offset_top = 98
-	g.fps_label.offset_bottom = 122
+	g.fps_label.offset_bottom = 118 # tightened from 122 to keep it within the bars panel area
 	g.fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	g.fps_label.add_theme_font_size_override("font_size", 16)
 	_outline_label(g.fps_label)
@@ -395,7 +395,7 @@ func _build_hud() -> void:
 	g._net_stats_label = Label.new()
 	g._net_stats_label.text = "NET (dev)"
 	g._net_stats_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	g._net_stats_label.position = Vector2(16, 208)
+	g._net_stats_label.position = Vector2(16, 220) # was 208 — shifted down to clear the kill feed chips
 	g._net_stats_label.size = Vector2(460, 120)
 	g._net_stats_label.add_theme_font_size_override("font_size", 14)
 	_outline_label(g._net_stats_label)
@@ -426,8 +426,8 @@ func _build_hud() -> void:
 	g.message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	# Skyfall's CTF status can show two flags plus comeback and event
 	# rows; keep the two-line notification band below that full stack.
-	g.message_label.offset_top = 225
-	g.message_label.offset_bottom = 273
+	g.message_label.offset_top = 230 # was 225 — extra 5 px clears the CTF flag label stack
+	g.message_label.offset_bottom = 278
 	g.message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g.message_label.max_lines_visible = 2
@@ -455,8 +455,8 @@ func _build_hud() -> void:
 	g.hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	# Both offsets (see host_ip_label above): offset_bottom alone
 	# gives a negative-height rect and the text draws off-screen.
-	g.hint_label.offset_top = -64
-	g.hint_label.offset_bottom = -40
+	g.hint_label.offset_top = -68
+	g.hint_label.offset_bottom = -44 # was -64/-40 — moved up 4 px to avoid overlap with host IP on short screens
 	g.hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.hint_label.add_theme_font_override("font", g.FONT_BODY_MEDIUM)
 	g.hint_label.add_theme_font_size_override("font_size", 18)
@@ -469,7 +469,7 @@ func _build_hud() -> void:
 	# on top, 4 lines max, each line fades after 5 s.
 	g._kill_feed_list = VBoxContainer.new()
 	g._kill_feed_list.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	g._kill_feed_list.position = Vector2(16, 132)
+	g._kill_feed_list.position = Vector2(16, 100) # was 132 — moved up so it clears the FPS label at y98
 	g._kill_feed_list.offset_right = minf(460.0, maxf(200.0, g.get_viewport_rect().size.x - 32.0))
 	g._kill_feed_list.add_theme_constant_override("separation", 4)
 	g.hud.add_child(g._kill_feed_list)
@@ -559,31 +559,53 @@ func _dialog_wrap() -> CenterContainer:
 func _cut_accent_stylebox() -> GoStyleBoxCut:
 	var sb := GoStyleBoxCut.new()
 	sb.bg_color = g.UI_ACCENT
-	sb.border_color = g.UI_ACCENT
-	sb.border_width = 1.0
-	sb.cut = 10.2
+	sb.border_color = Color(0.6, 1.0, 1.0)
+	sb.border_width = 2.0
+	sb.cut = 12.0
 	sb.cut_corners = GoStyleBoxCut.ALL
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
 	return sb
 
 
 func _panel_style() -> StyleBox:
-	# QA-145 (Worker F): dialog panels wear the UI-frames large
-	# blue panel now (9-slice, so the frame stays intact while the
-	# panel stretches). One change here swaps all five dialogs
-	# (pause / end / scoreboard / error / weapon); sizes, positions
-	# and content margins are unchanged. Replaces the v3.2 gohud
-	# theme panel.
-	return _ui_frame_stylebox(TEX_UI_PANEL_LARGE_BLUE, 40, 18, 18, 14, 14)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.09, 0.16, 0.97)
+	sb.border_color = Color(0.24, 0.56, 0.71, 0.75)
+	sb.set_border_width_all(1)
+	sb.border_width_top = 2
+	sb.corner_radius_top_left = 14
+	sb.corner_radius_top_right = 4
+	sb.corner_radius_bottom_left = 4
+	sb.corner_radius_bottom_right = 14
+	sb.shadow_color = Color(0.0, 0.898, 1.0, 0.12)
+	sb.shadow_size = 10
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	return sb
 
 
 func _panel_style_red() -> StyleBox:
-	# QA-145 (Worker F): red variant of _panel_style(), for the
-	# error panel only — red = error, semantically right.
-	return _ui_frame_stylebox(TEX_UI_PANEL_BIG_RED, 40, 18, 18, 14, 14)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.14, 0.04, 0.06, 0.97)
+	sb.border_color = Color(1.0, 0.302, 0.427, 0.8)
+	sb.set_border_width_all(1)
+	sb.border_width_top = 2
+	sb.corner_radius_top_left = 14
+	sb.corner_radius_top_right = 4
+	sb.corner_radius_bottom_left = 4
+	sb.corner_radius_bottom_right = 14
+	sb.shadow_color = Color(1.0, 0.302, 0.427, 0.15)
+	sb.shadow_size = 10
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	return sb
 
 
 # v3.2 NEON ARENA HUD/dialog button: the gohud theme drives the look
@@ -597,15 +619,38 @@ func _style_hud_button(b: Button, accent: bool = false) -> void:
 	b.add_theme_font_override("font", g.FONT_BODY_SEMIBOLD)
 	b.add_theme_font_size_override("font_size", 20)
 	b.add_theme_color_override("font_color", g.UI_FONT)
-	b.add_theme_color_override("font_hover_color", g.UI_FONT)
+	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 	b.add_theme_color_override("font_pressed_color", g.UI_ACCENT)
 	if accent:
 		var sb := _cut_accent_stylebox()
+		var sb_hover := _cut_accent_stylebox()
+		sb_hover.bg_color = Color(0.2, 0.95, 1.0)
 		b.add_theme_stylebox_override("normal", sb)
-		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("hover", sb_hover)
 		b.add_theme_color_override("font_color", g.UI_ACCENT_DARK)
 		b.add_theme_color_override("font_hover_color", g.UI_ACCENT_DARK)
 		b.add_theme_color_override("font_pressed_color", g.UI_ACCENT_DARK)
+	else:
+		var normal := StyleBoxFlat.new()
+		normal.bg_color = Color(0.07, 0.12, 0.20, 0.95)
+		normal.border_color = Color(0.24, 0.56, 0.71, 0.7)
+		normal.set_border_width_all(1)
+		normal.corner_radius_top_left = 8
+		normal.corner_radius_bottom_right = 8
+		normal.content_margin_left = 16
+		normal.content_margin_right = 16
+		normal.content_margin_top = 10
+		normal.content_margin_bottom = 10
+		var hover := normal.duplicate() as StyleBoxFlat
+		hover.bg_color = Color(0.10, 0.18, 0.28, 0.98)
+		hover.border_color = g.UI_ACCENT
+		hover.set_border_width_all(2)
+		var pressed := normal.duplicate() as StyleBoxFlat
+		pressed.bg_color = Color(0.04, 0.08, 0.14)
+		pressed.border_color = g.UI_ACCENT
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", pressed)
 
 
 # QA-145 (Worker F): bounded try — the pause menu's Resume button
@@ -879,22 +924,26 @@ func _style_simple_button(b: Button) -> void:
 	b.add_theme_font_override("font", g.FONT_BODY_SEMIBOLD)
 	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", g.UI_FONT)
-	b.add_theme_color_override("font_hover_color", g.UI_FONT)
-	b.add_theme_color_override("font_pressed_color", g.UI_FONT)
+	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	b.add_theme_color_override("font_pressed_color", g.UI_ACCENT)
 	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.6, 0.68))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.09, 0.12, 0.18)
-	normal.set_corner_radius_all(6)
+	normal.bg_color = Color(0.06, 0.10, 0.17, 0.92)
+	normal.border_color = Color(0.24, 0.56, 0.71, 0.6)
+	normal.set_border_width_all(1)
+	normal.corner_radius_top_left = 8
+	normal.corner_radius_bottom_right = 8
 	b.add_theme_stylebox_override("normal", normal)
-	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.13, 0.17, 0.24)
-	hover.set_corner_radius_all(6)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.10, 0.17, 0.26, 0.97)
+	hover.border_color = g.UI_ACCENT
+	hover.set_border_width_all(2)
 	b.add_theme_stylebox_override("hover", hover)
-	var pressed := StyleBoxFlat.new()
-	pressed.bg_color = Color(0.16, 0.21, 0.29)
-	pressed.set_corner_radius_all(6)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.04, 0.08, 0.14)
+	pressed.border_color = g.UI_ACCENT
 	b.add_theme_stylebox_override("pressed", pressed)
-	var disabled := StyleBoxFlat.new()
-	disabled.bg_color = Color(0.09, 0.12, 0.18, 0.55)
-	disabled.set_corner_radius_all(6)
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.06, 0.09, 0.14, 0.5)
+	disabled.border_color = Color(0.2, 0.3, 0.4, 0.3)
 	b.add_theme_stylebox_override("disabled", disabled)

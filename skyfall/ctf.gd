@@ -276,7 +276,7 @@ func _update_ctf(delta: float) -> void:
 		if bool(d.get("dropped", false)):
 			var dt = float(g._ctf_dropped_timer.get(team, 0.0)) + delta
 			g._ctf_dropped_timer[team] = dt
-			if dt >= 15.0:
+			if dt >= 20.0: # was 15.0 — extra 5 s gives players time to reach a dropped flag on the tall tower
 				d["pos"] = d.get("home")
 				d["dropped"] = false
 				g._ctf_dropped_timer[team] = 0.0

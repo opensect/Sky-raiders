@@ -32,12 +32,31 @@ func _build_background(map: Dictionary) -> void:
 	sky.scale = Vector2(g.map_size.x / 4.0, g.map_size.y / 512.0)
 	sky.z_index = -10
 	g.add_child(sky)
-	# Phase 5 — far parallax image layer (Sky Brawl arena art).
-	# Viewport scale only (~1.3x upscale of the 960x540 image),
-	# horizontal parallax 0.25, tiled so it never runs out; the
-	# procedural gradient stays in front at 50% alpha so the horizon
-	# still matches the map palette. Maps without a "bg" key (the 5
-	# POOR-fit day maps) keep the full procedural gradient.
+	# Stars for dark-sky maps (Neon City, Volcanic, Skyfall, Ironfall).
+	var sky_top: Color = map["sky_top"]
+	var is_dark_sky := sky_top.get_luminance() < 0.18
+	if is_dark_sky:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = g.map_id * 31337 + 7
+		var stars := Node2D.new()
+		stars.z_index = -9
+		g.add_child(stars)
+		for _i in 120:
+			var dot := Polygon2D.new()
+			var r := rng.randf_range(1.0, 2.5)
+			var pts := PackedVector2Array()
+			for j in 6:
+				var a := TAU * float(j) / 6.0
+				pts.append(Vector2(cos(a), sin(a)) * r)
+			dot.polygon = pts
+			var brightness := rng.randf_range(0.55, 1.0)
+			dot.color = Color(brightness, brightness, brightness + rng.randf_range(0.0, 0.15), rng.randf_range(0.5, 0.9))
+			dot.position = Vector2(
+				rng.randf_range(0.0, g.map_size.x),
+				rng.randf_range(0.0, g.map_size.y * 0.55)
+			)
+			stars.add_child(dot)
+	# Far parallax image layer.
 	var bg_idx := int(map.get("bg", -1))
 	if bg_idx >= 0 and bg_idx < GameAssets.BG_TEX.size():
 		sky.modulate = Color(1, 1, 1, 0.5)
@@ -53,21 +72,31 @@ func _build_background(map: Dictionary) -> void:
 		bg_spr.scale = Vector2(1286.0 / 960.0, 723.0 / 540.0)
 		bg_spr.position = Vector2(643, 362)
 		player_layer.add_child(bg_spr)
-	# Sun / moon.
+	# Sun / moon with a soft glow halo.
+	var sun_col := Color(map["sun"].r, map["sun"].g, map["sun"].b, 0.9)
+	var sun_pos := Vector2(g.map_size.x * 0.8, 180)
+	# Glow halo behind the sun.
+	var halo := Polygon2D.new()
+	var hpts := PackedVector2Array()
+	for i in 32:
+		var a := TAU * float(i) / 32.0
+		hpts.append(Vector2(cos(a), sin(a)) * 130.0)
+	halo.polygon = hpts
+	halo.color = Color(sun_col.r, sun_col.g, sun_col.b, 0.18)
+	halo.position = sun_pos
+	halo.z_index = -9
+	g.add_child(halo)
 	var sun := Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 32:
 		var a := TAU * float(i) / 32.0
 		pts.append(Vector2(cos(a), sin(a)) * 70.0)
 	sun.polygon = pts
-	sun.color = Color(map["sun"].r, map["sun"].g, map["sun"].b, 0.9)
-	sun.position = Vector2(g.map_size.x * 0.8, 180)
+	sun.color = sun_col
+	sun.position = sun_pos
 	sun.z_index = -9
 	g.add_child(sun)
-	# QA-111 (v3.8): Ironfall's helicopter silhouette in the dusk
-	# sky, top right near the moon — the concept shows one flying
-	# past the full moon. Code-drawn dark silhouette (no heli sprite
-	# in the sliced pack), same depth as the sun, behind the hills.
+	# Ironfall helicopter silhouette.
 	if g.map_id == 0:
 		var heli := Node2D.new()
 		heli.position = Vector2(g.map_size.x * 0.7, 130)
@@ -98,45 +127,63 @@ func _build_background(map: Dictionary) -> void:
 		hskid.polygon = PackedVector2Array([Vector2(-24, 13), Vector2(24, 13), Vector2(24, 15), Vector2(-24, 15)])
 		hskid.color = hcol
 		heli.add_child(hskid)
-	# Distant hills.
-	for h in 2:
+	# Three distant hill layers (was two) for more depth.
+	for h in 3:
 		var hill := Polygon2D.new()
 		var hp := PackedVector2Array()
-		var base_y = g.map_size.y - 130.0 - h * 60.0
+		var base_y = g.map_size.y - 100.0 - h * 70.0
 		hp.append(Vector2(0, g.map_size.y))
-		var steps := 24
+		var steps := 32
 		for i in steps + 1:
 			var x = g.map_size.x * float(i) / steps
-			var y = base_y - sin(float(i) * 0.9 + h * 2.0) * 70.0 - sin(float(i) * 0.37) * 40.0
+			var y = base_y - sin(float(i) * 0.9 + h * 2.0) * (80.0 - h * 10.0) - sin(float(i) * 0.37 + h) * (50.0 - h * 8.0)
 			hp.append(Vector2(x, y))
 		hp.append(Vector2(g.map_size.x, g.map_size.y))
 		hill.polygon = hp
-		hill.color = Color(map["hill"].r, map["hill"].g, map["hill"].b, 0.75 - h * 0.2)
+		hill.color = Color(map["hill"].r, map["hill"].g, map["hill"].b, 0.80 - h * 0.18)
 		hill.z_index = -8 + h
 		g.add_child(hill)
-	# QA-072 (map artwork): midground silhouette layer — a stepped
-	# skyline of distant buildings / pillars / dunes in the map's own
-	# hill colour (darkened), seeded by map_id so every map's skyline
-	# differs. Purely visual (z -7, behind platforms and players);
-	# the gradient + parallax image + 2 hill ridges stay as they were.
+	# Midground silhouette — map-themed building shapes.
 	var sil := Polygon2D.new()
 	var sp := PackedVector2Array()
-	var sil_base = g.map_size.y - 60.0
+	var sil_base = g.map_size.y - 50.0
 	sp.append(Vector2(0, g.map_size.y))
 	var seed = 12345 + g.map_id * 7919
 	var sx := 0.0
 	while sx < g.map_size.x:
 		seed = (seed * 1103515245 + 12345) & 0x7fffffff
-		var sw = 120.0 + float(seed % 140)
+		var sw = 100.0 + float(seed % 160)
 		seed = (seed * 1103515245 + 12345) & 0x7fffffff
-		var sh = 60.0 + float(seed % 200)
-		sp.append(Vector2(sx, sil_base - sh))
-		sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh))
-		sx += sw + 30.0 + float(seed % 60)
+		var sh = 80.0 + float(seed % 220)
+		# Map-specific silhouette shape variation.
+		match g.map_id:
+			0: # Ironfall: industrial towers with antenna spikes
+				sp.append(Vector2(sx, sil_base - sh))
+				sp.append(Vector2(sx + sw * 0.45, sil_base - sh))
+				sp.append(Vector2(sx + sw * 0.5, sil_base - sh - 30.0)) # antenna
+				sp.append(Vector2(sx + sw * 0.55, sil_base - sh))
+				sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh))
+			1: # Neon City: stepped skyscrapers
+				sp.append(Vector2(sx, sil_base - sh * 0.6))
+				sp.append(Vector2(sx + sw * 0.3, sil_base - sh * 0.6))
+				sp.append(Vector2(sx + sw * 0.3, sil_base - sh))
+				sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh))
+			2: # Volcanic: jagged rock spires
+				sp.append(Vector2(sx, sil_base - sh * 0.5))
+				sp.append(Vector2(sx + sw * 0.5, sil_base - sh))
+				sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh * 0.4))
+			3: # Pirate Island: palm-tree humps
+				sp.append(Vector2(sx, sil_base - sh * 0.3))
+				sp.append(Vector2(sx + sw * 0.5, sil_base - sh))
+				sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh * 0.3))
+			_: # Skyfall: flat cliff ledges
+				sp.append(Vector2(sx, sil_base - sh))
+				sp.append(Vector2(minf(sx + sw, g.map_size.x), sil_base - sh))
+		sx += sw + 20.0 + float(seed % 50)
 	sp.append(Vector2(g.map_size.x, g.map_size.y))
 	sil.polygon = sp
 	var hc: Color = map["hill"]
-	sil.color = Color(hc.r * 0.6, hc.g * 0.6, hc.b * 0.6, 0.55)
+	sil.color = Color(hc.r * 0.55, hc.g * 0.55, hc.b * 0.55, 0.60)
 	sil.z_index = -7
 	g.add_child(sil)
 
@@ -156,6 +203,17 @@ func _build_arena(map: Dictionary) -> void:
 		shape.position = rect.get_center()
 		arena.add_child(shape)
 	g._draw_tiles(map, platforms)
+	# Platform top-edge highlight lines for readability.
+	var edge_col := Color(1.0, 1.0, 1.0, 0.12)
+	for rect in platforms:
+		var r: Rect2 = rect
+		var line := Line2D.new()
+		line.add_point(Vector2(r.position.x + 2, r.position.y + 2))
+		line.add_point(Vector2(r.position.x + r.size.x - 2, r.position.y + 2))
+		line.width = 2.0
+		line.default_color = edge_col
+		line.z_index = 0
+		g.add_child(line)
 	# Walls + ceiling (collision only, no visual).
 	var bounds := [
 		Rect2(0, 0, 24, g.map_size.y), Rect2(g.map_size.x - 24, 0, 24, g.map_size.y),
@@ -249,7 +307,7 @@ func _build_ice_zone(map: Dictionary) -> void:
 
 func _build_bounce_pads(map: Dictionary) -> void:
 	# Bounce pads (GAP-66, spec §22.E): two per map on the floor,
-	# velocity.y = -750 on touch, one launch per contact (0.3 s
+	# velocity.y = BOUNCE_VELOCITY on touch, one launch per contact (0.3 s
 	# per-player cooldown). Visual: a yellow spring pad.
 	var floor_top := 1352.0
 	var plats: Array = map["platforms"]
@@ -272,6 +330,21 @@ func _build_bounce_pads(map: Dictionary) -> void:
 			Vector2(-45, -8), Vector2(45, -8), Vector2(45, 8), Vector2(-45, 8)])
 		vis.color = Color(1.0, 0.85, 0.2, 0.95)
 		pad.add_child(vis)
+		# Chevron arrow on the pad surface.
+		var arrow := Line2D.new()
+		arrow.add_point(Vector2(-16, 2))
+		arrow.add_point(Vector2(0, -6))
+		arrow.add_point(Vector2(16, 2))
+		arrow.width = 3.0
+		arrow.default_color = Color(0.1, 0.08, 0.0, 0.9)
+		pad.add_child(arrow)
+		var arrow2 := Line2D.new()
+		arrow2.add_point(Vector2(-10, 6))
+		arrow2.add_point(Vector2(0, -2))
+		arrow2.add_point(Vector2(10, 6))
+		arrow2.width = 2.0
+		arrow2.default_color = Color(0.1, 0.08, 0.0, 0.6)
+		pad.add_child(arrow2)
 		g.add_child(pad)
 		g._bounce_pads.append({"rect": Rect2(cx - 45, floor_top - 16, 90, 16),
 			"area": pad, "cooldowns": {}})
@@ -332,30 +405,37 @@ func barrel_destroyed_remote(idx: int) -> void:
 
 
 func _build_lava(map: Dictionary) -> void:
-	# Volcanic Cavern: glowing lava pools in the gaps of the floor.
-	# Clearly visible (bright orange top), avoidable (safe platforms on
-	# both sides, pools only 300 px wide), and never under a spawn/pickup.
 	var pools: Array = map.get("lava", [])
 	for r in pools:
 		var rect: Rect2 = r
+		# Dark base fill.
 		var base := Polygon2D.new()
 		base.polygon = PackedVector2Array([
 			rect.position, Vector2(rect.position.x + rect.size.x, rect.position.y),
 			rect.position + rect.size, Vector2(rect.position.x, rect.position.y + rect.size.y)])
-		base.color = Color(0.85, 0.22, 0.05, 0.95)
+		base.color = Color(0.72, 0.14, 0.03, 0.98)
 		base.z_index = -1
 		g.add_child(base)
+		# Bright molten top band.
 		var top := Polygon2D.new()
 		top.polygon = PackedVector2Array([
 			rect.position, Vector2(rect.position.x + rect.size.x, rect.position.y),
-			Vector2(rect.position.x + rect.size.x, rect.position.y + 12),
-			Vector2(rect.position.x, rect.position.y + 12)])
-		top.color = Color(1.0, 0.62, 0.12, 1.0)
+			Vector2(rect.position.x + rect.size.x, rect.position.y + 14),
+			Vector2(rect.position.x, rect.position.y + 14)])
+		top.color = Color(1.0, 0.72, 0.08, 1.0)
 		top.z_index = -1
 		g.add_child(top)
-		# QA-145 (v4.1): ground_fire frames animated over the pool
-		# (cycled in _update_fire_traps). Visual only — damage stays
-		# the existing 20 HP/s lava rule in _update_lava, untouched.
+		# Outer glow rim (Line2D around the pool edge).
+		var rim := Line2D.new()
+		rim.add_point(rect.position)
+		rim.add_point(Vector2(rect.position.x + rect.size.x, rect.position.y))
+		rim.add_point(rect.position + rect.size)
+		rim.add_point(Vector2(rect.position.x, rect.position.y + rect.size.y))
+		rim.add_point(rect.position)
+		rim.width = 3.0
+		rim.default_color = Color(1.0, 0.55, 0.1, 0.7)
+		rim.z_index = 0
+		g.add_child(rim)
 		var flame := Sprite2D.new()
 		flame.texture = GameAssets.FX_TEX_GROUND_FIRE[0]
 		var fscale := rect.size.x / 269.0
@@ -506,69 +586,71 @@ func _build_ambient_fx(map: Dictionary) -> void:
 	p.z_index = -2
 	match kind:
 		"snow":
-			p.direction = Vector2(0, 1)
-			p.spread = 20.0
-			p.gravity = Vector2(0, 60)
-			p.initial_velocity_min = 30.0
-			p.initial_velocity_max = 50.0
-			p.color = Color(0.95, 0.97, 1.0, 0.85)
-			p.scale_amount_min = 2.0
-			p.scale_amount_max = 4.0
-		"embers":
-			p.amount = 40
-			p.lifetime = 2.5
-			p.direction = Vector2(0, -1)
-			p.spread = 30.0
-			p.gravity = Vector2(0, -30)
-			p.initial_velocity_min = 40.0
-			p.initial_velocity_max = 70.0
-			p.color = Color(1.0, 0.55, 0.15, 0.9)
-			p.scale_amount_min = 2.0
-			p.scale_amount_max = 3.0
-		"dust":
-			p.amount = 50
+			p.amount = 120
 			p.lifetime = 6.0
-			p.direction = Vector2(1, 0)
-			p.spread = 30.0
-			p.gravity = Vector2.ZERO
-			p.initial_velocity_min = 10.0
-			p.initial_velocity_max = 20.0
-			p.color = Color(0.8, 0.75, 0.65, 0.30)
-			p.scale_amount_min = 3.0
+			p.direction = Vector2(0.15, 1)
+			p.spread = 15.0
+			p.gravity = Vector2(0, 55)
+			p.initial_velocity_min = 25.0
+			p.initial_velocity_max = 55.0
+			p.color = Color(0.92, 0.96, 1.0, 0.80)
+			p.scale_amount_min = 2.0
 			p.scale_amount_max = 5.0
+		"embers":
+			p.amount = 60
+			p.lifetime = 3.0
+			p.direction = Vector2(0, -1)
+			p.spread = 40.0
+			p.gravity = Vector2(0, -20)
+			p.initial_velocity_min = 35.0
+			p.initial_velocity_max = 80.0
+			p.color = Color(1.0, 0.50, 0.10, 0.95)
+			p.scale_amount_min = 1.5
+			p.scale_amount_max = 3.5
+		"dust":
+			p.amount = 70
+			p.lifetime = 7.0
+			p.direction = Vector2(1, -0.1)
+			p.spread = 25.0
+			p.gravity = Vector2.ZERO
+			p.initial_velocity_min = 8.0
+			p.initial_velocity_max = 22.0
+			p.color = Color(0.82, 0.76, 0.62, 0.28)
+			p.scale_amount_min = 3.0
+			p.scale_amount_max = 6.0
 		"rain":
-			p.amount = 100
-			p.lifetime = 1.2
-			p.direction = Vector2(0, 1)
-			p.spread = 5.0
-			p.gravity = Vector2(0, 300)
-			p.initial_velocity_min = 400.0
-			p.initial_velocity_max = 500.0
-			p.color = Color(0.7, 0.8, 1.0, 0.45)
+			p.amount = 160
+			p.lifetime = 1.0
+			p.direction = Vector2(0.08, 1)
+			p.spread = 4.0
+			p.gravity = Vector2(0, 320)
+			p.initial_velocity_min = 420.0
+			p.initial_velocity_max = 520.0
+			p.color = Color(0.65, 0.78, 1.0, 0.40)
 			p.scale_amount_min = 1.0
 			p.scale_amount_max = 2.0
 		"sparks":
-			p.amount = 30
-			p.lifetime = 1.5
+			p.amount = 45
+			p.lifetime = 1.8
 			p.direction = Vector2(0, -1)
-			p.spread = 45.0
-			p.gravity = Vector2(0, 100)
-			p.initial_velocity_min = 60.0
-			p.initial_velocity_max = 100.0
-			p.color = Color(1.0, 0.75, 0.2, 0.9)
+			p.spread = 50.0
+			p.gravity = Vector2(0, 120)
+			p.initial_velocity_min = 55.0
+			p.initial_velocity_max = 110.0
+			p.color = Color(1.0, 0.80, 0.25, 0.95)
 			p.scale_amount_min = 1.0
-			p.scale_amount_max = 2.0
+			p.scale_amount_max = 2.5
 		"leaves":
-			p.amount = 40
-			p.lifetime = 7.0
-			p.direction = Vector2(0.5, 1)
-			p.spread = 40.0
-			p.gravity = Vector2(0, 25)
-			p.initial_velocity_min = 20.0
-			p.initial_velocity_max = 30.0
-			p.color = Color(0.4, 0.7, 0.3, 0.7)
+			p.amount = 55
+			p.lifetime = 8.0
+			p.direction = Vector2(0.4, 1)
+			p.spread = 45.0
+			p.gravity = Vector2(0, 20)
+			p.initial_velocity_min = 15.0
+			p.initial_velocity_max = 35.0
+			p.color = Color(0.35, 0.68, 0.28, 0.75)
 			p.scale_amount_min = 2.0
-			p.scale_amount_max = 4.0
+			p.scale_amount_max = 4.5
 	g.add_child(p)
 
 
@@ -596,7 +678,7 @@ func _update_lava(delta: float) -> void:
 		var cd: float = float(g._lava_cd.get(child.peer_id, 0.0))
 		cd -= delta
 		if cd <= 0.0:
-			g._lava_cd[child.peer_id] = 0.5
+			g._lava_cd[child.peer_id] = 0.7 # was 0.5 — slightly longer tick interval (14 HP/s) since reference gravity makes players fall faster into lava
 			# v2.4 BUG FIX: lava damage used to call take_damage()
 			# directly on the server's copy of a remote player — the
 			# owner's synchronizer then overwrote the health, so lava

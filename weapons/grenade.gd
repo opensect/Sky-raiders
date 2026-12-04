@@ -85,10 +85,12 @@ func _physics_process(delta: float) -> void:
 		# Wall bounce only when the pre-slide vx was toward the wall.
 		# QA-141: bounce factor 0.1 = reference restitution (was 0.5).
 		if signf(vx_before) != signf(velocity.x) or absf(velocity.x) < absf(vx_before) * 0.5:
-			velocity.x = -vx_before * 0.1
+			velocity.x = -vx_before * 0.35 # was 0.1 — grenades now bounce off walls noticeably
 	_fuse -= delta
 	_blink_t += delta
-	_visual.color = Color(1.0, 0.25, 0.2) if int(_blink_t * 8.0) % 2 == 0 else Color(0.2, 0.6, 0.25)
+	# Blink rate speeds up as the fuse runs out: slow early, fast in the last 0.5 s.
+	var blink_rate := 4.0 if _fuse > 1.0 else (8.0 if _fuse > 0.5 else 16.0)
+	_visual.color = Color(1.0, 0.25, 0.2) if int(_blink_t * blink_rate) % 2 == 0 else Color(0.2, 0.6, 0.25)
 	if _fuse <= 0.0:
 		_explode()
 

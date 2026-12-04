@@ -58,8 +58,8 @@ const FUEL_REFILL := PhysicsConfig.FUEL_REFILL_GROUND
 const FUEL_REFILL_AIR := PhysicsConfig.FUEL_REFILL_AIR
 const FUEL_REGEN_DELAY := PhysicsConfig.FUEL_REGEN_DELAY
 const MASS := PhysicsConfig.MASS
-const COYOTE_TIME := 0.10
-const JUMP_BUFFER := 0.12
+const COYOTE_TIME := 0.14
+const JUMP_BUFFER := 0.15
 # AIM_DEAD_ZONE is kept only as documentation: reference has NO dead zone
 # (QA-141: joystick.gd dead_zone 0.0) — the stick reports raw, and
 # player/game must not re-apply their own thresholds (GAP-09).
@@ -69,7 +69,7 @@ const AIM_DEAD_ZONE := 0.0
 # QA-141: reference jump gate up-input > 0.75 (SLC::updateStep 0x8e4d5c).
 const STICK_UP_THRESHOLD := 0.75
 const STICK_DOWN_THRESHOLD := 0.5
-const FAST_FALL_EXTRA := 1600.0
+const FAST_FALL_EXTRA := 900.0 # was 1600 — too snappy; 900 still fast-falls clearly
 # QA FIX (v2.1): spawn protection - 2s of invulnerability after (re)spawning
 # so a camper cannot kill a player the instant they appear.
 const SPAWN_PROTECTION := 2.0

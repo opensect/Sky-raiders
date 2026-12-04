@@ -75,10 +75,16 @@ func _build_menu() -> void:
 	var profile_card := PanelContainer.new()
 	profile_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pc_sb := StyleBoxFlat.new()
-	pc_sb.bg_color = Color(0.10, 0.16, 0.25, 0.95)
-	pc_sb.set_corner_radius_all(10)
-	pc_sb.border_color = Color(0.25, 0.38, 0.52)
+	pc_sb.bg_color = Color(0.06, 0.11, 0.20, 0.97)
+	pc_sb.corner_radius_top_left = 12
+	pc_sb.corner_radius_top_right = 4
+	pc_sb.corner_radius_bottom_left = 4
+	pc_sb.corner_radius_bottom_right = 12
+	pc_sb.border_color = Color(0.0, 0.898, 1.0, 0.45)
 	pc_sb.set_border_width_all(1)
+	pc_sb.border_width_left = 3
+	pc_sb.shadow_color = Color(0.0, 0.898, 1.0, 0.10)
+	pc_sb.shadow_size = 6
 	pc_sb.content_margin_left = 18
 	pc_sb.content_margin_right = 18
 	pc_sb.content_margin_top = 14
@@ -103,14 +109,16 @@ func _build_menu() -> void:
 	m._profile_name_lbl = Label.new()
 	m._profile_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m._profile_name_lbl.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-	m._profile_name_lbl.add_theme_font_size_override("font_size", 24)
+	m._profile_name_lbl.add_theme_font_size_override("font_size", 26)
 	m._profile_name_lbl.add_theme_color_override("font_color", m.UI_FONT)
 	pc_vb.add_child(m._profile_name_lbl)
 	m._profile_level_lbl = Label.new()
 	m._profile_level_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m._profile_level_lbl.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-	m._profile_level_lbl.add_theme_font_size_override("font_size", 20)
+	m._profile_level_lbl.add_theme_font_size_override("font_size", 18)
 	m._profile_level_lbl.add_theme_color_override("font_color", m.UI_ACCENT)
+	m._profile_level_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.5, 0.6, 0.3))
+	m._profile_level_lbl.add_theme_constant_override("outline_size", 2)
 	pc_vb.add_child(m._profile_level_lbl)
 	m._profile_stats_lbl = Label.new()
 	m._profile_stats_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -122,27 +130,26 @@ func _build_menu() -> void:
 	_refresh_profile_card()
 	# Primary choices are grouped together in the action column.
 	box = actions
-	box.add_child(m.menu_ui._section_label("CHOOSE YOUR MODE"))
+	box.add_child(m.menu_ui._section_label("▶  CHOOSE YOUR MODE"))
 	var play_row := HBoxContainer.new()
 	play_row.add_theme_constant_override("separation", 12)
-	play_row.custom_minimum_size = Vector2(420, 68)
+	play_row.custom_minimum_size = Vector2(420, 72)
 	play_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(play_row)
 	var solo_btn := Button.new()
-	solo_btn.text = "PRACTICE"
-	solo_btn.icon = m.menu_ui._gohud_icon("play")
+	solo_btn.text = "⚡  PRACTICE"
 	solo_btn.expand_icon = true
-	solo_btn.custom_minimum_size = Vector2(0, 68)
+	solo_btn.custom_minimum_size = Vector2(0, 72)
 	solo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.menu_ui._style_button(solo_btn, 23, 64, true)
+	m.menu_ui._style_button(solo_btn, 24, 72, true)
 	solo_btn.pressed.connect(_start_solo_practice)
 	play_row.add_child(solo_btn)
 	var mp_btn := Button.new()
-	mp_btn.text = "LAN PLAY"
+	mp_btn.text = "🌐  LAN PLAY"
 	mp_btn.expand_icon = true
-	mp_btn.custom_minimum_size = Vector2(0, 68)
+	mp_btn.custom_minimum_size = Vector2(0, 72)
 	mp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.menu_ui._style_button(mp_btn, 23, 64)
+	m.menu_ui._style_button(mp_btn, 24, 72)
 	mp_btn.pressed.connect(func() -> void:
 		m.menu_ui._click()
 		GameData.solo_practice = false
@@ -150,21 +157,19 @@ func _build_menu() -> void:
 	)
 	play_row.add_child(mp_btn)
 	var cust_btn := Button.new()
-	cust_btn.text = "CUSTOMIZATION"
-	cust_btn.icon = m.menu_ui._gohud_icon("user")
+	cust_btn.text = "✦  CUSTOMIZATION"
 	cust_btn.expand_icon = true
 	cust_btn.custom_minimum_size = Vector2(420, 64)
 	cust_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	m.menu_ui._style_button(cust_btn, 26, 64)
+	m.menu_ui._style_button(cust_btn, 24, 64)
 	cust_btn.pressed.connect(func() -> void: m.menu_ui._click(); m.menu_ui._show_only(m._custom_panel))
 	box.add_child(cust_btn)
 	var set_btn := Button.new()
-	set_btn.text = "SETTINGS"
-	set_btn.icon = m.menu_ui._gohud_icon("settings")
+	set_btn.text = "⚙  SETTINGS"
 	set_btn.expand_icon = true
 	set_btn.custom_minimum_size = Vector2(420, 64)
 	set_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	m.menu_ui._style_button(set_btn, 26, 64)
+	m.menu_ui._style_button(set_btn, 24, 64)
 	set_btn.pressed.connect(func() -> void: m.menu_ui._click(); m.menu_ui._show_only(m._settings_panel))
 	box.add_child(set_btn)
 	var hint = m.menu_ui._body_label("Practice offline, or play together on the same Wi-Fi.", 18)

@@ -53,37 +53,62 @@ func _build_background() -> void:
 func _cut_accent_stylebox() -> GoStyleBoxCut:
 	var sb := GoStyleBoxCut.new()
 	sb.bg_color = m.UI_ACCENT
-	sb.border_color = m.UI_ACCENT
-	sb.border_width = 1.0
-	sb.cut = 10.2
+	sb.border_color = Color(0.6, 1.0, 1.0)
+	sb.border_width = 2.0
+	sb.cut = 12.0
 	sb.cut_corners = GoStyleBoxCut.ALL
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
 	return sb
 
 
 func _style_button(b: Button, font_size: int = 22, min_h: int = 56, accent: bool = false) -> void:
-	# Clear any manual stylebox overrides so the gohud theme shows.
 	for kind in ["normal", "hover", "pressed", "disabled"]:
 		b.remove_theme_stylebox_override(kind)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", m.UI_FONT)
-	b.add_theme_color_override("font_hover_color", m.UI_FONT)
-	b.add_theme_color_override("font_pressed_color", Color(0.0, 0.898, 1.0))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	b.add_theme_color_override("font_pressed_color", m.UI_ACCENT)
 	b.add_theme_color_override("font_disabled_color", m.UI_FONT_DISABLED)
 	if accent:
-		# Primary / selected: cyan fill + dark text (theme accent,
-		# theme cut-corner shape). Hover keeps the same fill.
 		var sb := _cut_accent_stylebox()
+		var sb_hover := _cut_accent_stylebox()
+		sb_hover.bg_color = Color(0.2, 0.95, 1.0)
 		b.add_theme_stylebox_override("normal", sb)
-		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("hover", sb_hover)
 		b.add_theme_color_override("font_color", m.UI_ACCENT_DARK)
 		b.add_theme_color_override("font_hover_color", m.UI_ACCENT_DARK)
 		b.add_theme_color_override("font_pressed_color", m.UI_ACCENT_DARK)
+	else:
+		var normal := StyleBoxFlat.new()
+		normal.bg_color = Color(0.07, 0.12, 0.20, 0.95)
+		normal.border_color = Color(0.24, 0.56, 0.71, 0.8)
+		normal.set_border_width_all(1)
+		normal.set_corner_radius_all(0)
+		normal.corner_radius_top_left = 8
+		normal.corner_radius_bottom_right = 8
+		normal.content_margin_left = 20
+		normal.content_margin_right = 20
+		normal.content_margin_top = 10
+		normal.content_margin_bottom = 10
+		var hover := normal.duplicate() as StyleBoxFlat
+		hover.bg_color = Color(0.10, 0.18, 0.28, 0.98)
+		hover.border_color = m.UI_ACCENT
+		hover.set_border_width_all(2)
+		var pressed := normal.duplicate() as StyleBoxFlat
+		pressed.bg_color = Color(0.04, 0.08, 0.14)
+		pressed.border_color = m.UI_ACCENT
+		var disabled := normal.duplicate() as StyleBoxFlat
+		disabled.bg_color = Color(0.06, 0.09, 0.14, 0.6)
+		disabled.border_color = Color(0.2, 0.3, 0.4, 0.4)
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", pressed)
+		b.add_theme_stylebox_override("disabled", disabled)
 	b.custom_minimum_size = Vector2(b.custom_minimum_size.x, min_h)
 
 
@@ -96,25 +121,26 @@ func _style_selected(b: Button, selected: bool, font_size: int = 22) -> void:
 # cut-corner shape, white text.
 func _style_danger_button(b: Button, font_size: int = 22, min_h: int = 56) -> void:
 	_style_button(b, font_size, min_h, false)
-	var sb := GoStyleBoxCut.new()
-	sb.bg_color = Color(1.0, 0.302, 0.427, 0.92)
-	sb.border_color = m.UI_DANGER
-	sb.border_width = 1.0
-	sb.cut = 10.2
-	sb.cut_corners = GoStyleBoxCut.ALL
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("hover", sb)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.55, 0.08, 0.14, 0.92)
+	normal.border_color = m.UI_DANGER
+	normal.set_border_width_all(2)
+	normal.corner_radius_top_left = 8
+	normal.corner_radius_bottom_right = 8
+	normal.content_margin_left = 20
+	normal.content_margin_right = 20
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.72, 0.10, 0.18, 0.98)
+	hover.border_color = Color(1.0, 0.5, 0.6)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_color_override("font_color", Color(1, 1, 1))
 	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 
 
 func _panel(style_bg: Color = Color(0.07, 0.11, 0.18, 0.96), transparent: bool = false) -> PanelContainer:
-	# Full-rect card: size comes from anchors, never from content minimum
-	# size, so a transiently wrong content size can never push it off-screen.
 	var p := PanelContainer.new()
 	p.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.offset_left = 16
@@ -123,22 +149,23 @@ func _panel(style_bg: Color = Color(0.07, 0.11, 0.18, 0.96), transparent: bool =
 	p.offset_bottom = -12
 	p.theme = GoUi.theme()
 	if transparent:
-		# Menu: no panel fill at all — title + buttons float over the
-		# arena background + scrim (as in the gohud demo proof shot).
 		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	else:
-		# Theme's own cut-corner panel stylebox, slightly translucent
-		# so the arena artwork reads faintly through the edges.
-		var s := GoUi.theme().get_stylebox("panel", "PanelContainer")
-		if s != null:
-			var sb := s.duplicate()
-			if sb is GoStyleBoxCut:
-				(sb as GoStyleBoxCut).bg_color = Color(style_bg.r, style_bg.g, style_bg.b, 0.92)
-				(sb as GoStyleBoxCut).content_margin_left = 24
-				(sb as GoStyleBoxCut).content_margin_right = 24
-				(sb as GoStyleBoxCut).content_margin_top = 18
-				(sb as GoStyleBoxCut).content_margin_bottom = 18
-			p.add_theme_stylebox_override("panel", sb)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(style_bg.r, style_bg.g, style_bg.b, 0.96)
+		sb.border_color = Color(0.24, 0.56, 0.71, 0.7)
+		sb.set_border_width_all(1)
+		sb.corner_radius_top_left = 12
+		sb.corner_radius_top_right = 4
+		sb.corner_radius_bottom_left = 4
+		sb.corner_radius_bottom_right = 12
+		sb.shadow_color = Color(0.0, 0.898, 1.0, 0.08)
+		sb.shadow_size = 8
+		sb.content_margin_left = 24
+		sb.content_margin_right = 24
+		sb.content_margin_top = 18
+		sb.content_margin_bottom = 18
+		p.add_theme_stylebox_override("panel", sb)
 	p.visible = false
 	m.add_child(p)
 	return p
@@ -186,14 +213,13 @@ func _vbox(parent: Control, sep: int = 12) -> VBoxContainer:
 
 
 func _section_label(text: String) -> Label:
-	# QA-058: section headers are cyan, 22 px SemiBold — the same
-	# hierarchy on every page (menu, multiplayer, lobby, settings,
-	# customize), so a section reads as a section at a glance.
 	var l := Label.new()
-	l.text = text
+	l.text = "  " + text
 	l.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_font_size_override("font_size", 20)
 	l.add_theme_color_override("font_color", m.UI_ACCENT)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.5, 0.6, 0.4))
+	l.add_theme_constant_override("outline_size", 2)
 	return l
 
 
@@ -204,6 +230,8 @@ func _title_label(text: String, size: int = 30) -> Label:
 	l.add_theme_font_override("font", m.FONT_TITLE)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", m.UI_FONT)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.898, 1.0, 0.25))
+	l.add_theme_constant_override("outline_size", 3)
 	return l
 
 

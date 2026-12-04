@@ -5,12 +5,14 @@ combat speed. Every sprite is drawn at 4x and downscaled (LANCZOS)
 for smooth edges; PNG output is lossless, no blurry compression.
 Run: python3 gen_v37_assets.py   (from the project root)
 """
-import math, random
+import math, random, os
 from PIL import Image, ImageDraw, ImageFont
 
 SS = 4  # supersample factor
 OUTLINE = (16, 14, 18, 255)
-FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_BOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts", "dejavu", "DejaVuSans-Bold.ttf")
+if not os.path.exists(FONT_BOLD):
+    FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 def canvas(w, h):
     return Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
@@ -368,6 +370,7 @@ def menu_bg(path):
         else:
             rp[0, y] = stops[-1][1]
     sky_img = ramp.resize((W * SS2, int(H * SS2 * 0.68)), Image.BICUBIC)
+    ramp.close()
     img.paste(sky_img, (0, 0))
     d = ImageDraw.Draw(img, "RGBA")
     # stars in the upper sky
@@ -413,6 +416,7 @@ def menu_bg(path):
         t = y / 255
         gp[0, y] = tuple(int(18 + 10 * t) for _ in range(3))
     gnd = gramp.resize((W * SS2, int(H * SS2 * 0.30)), Image.BICUBIC)
+    gramp.close()
     img.paste(gnd, (0, int(H * SS2 * 0.70)))
     d = ImageDraw.Draw(img, "RGBA")
     # ground detail at the edges: crates + barriers, never in the centre
@@ -432,6 +436,8 @@ def menu_bg(path):
     vig = vig.point(lambda p: 255 - int((255 - p) * 0.55))
     black = Image.new("RGB", (W * SS2, H * SS2), (0, 0, 0))
     img = Image.composite(img, black, vig)
+    vig.close()
+    black.close()
     img = img.resize((W, H), Image.LANCZOS)
     img.save(path, "PNG")
     print("wrote", path, img.size, img.mode)

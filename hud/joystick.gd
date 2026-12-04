@@ -18,8 +18,8 @@ extends Control
 signal vector_changed(vector: Vector2)
 
 # --- Configurable properties (spec section 10) ---
-@export var joystick_radius: float = 60.0
-@export var knob_radius: float = 34.0
+@export var joystick_radius: float = 65.0 # was 60 — slightly larger base gives more comfortable thumb travel on mobile
+@export var knob_radius: float = 36.0 # was 34 — proportionally larger with the base
 @export var max_movement_speed: float = 330.0
 @export var dead_zone: float = 0.0 # QA-141: reference Joypad has NO dead zone (B §9, was 0.20 — GAP-09's single dead zone is now none)
 @export var horizontal_sensitivity: float = 1.0

@@ -422,7 +422,8 @@ func show_end_screen(winner: String, reason: String, rows: Array) -> void:
 	# once the match is over, so hiding them loses nothing).
 	g._reset_all_touch_state()
 	g._set_touch_controls_visible(false)
-	g.audio.play("win")
+	if g.audio != null:
+		g.audio.play("win")
 
 
 func _match_goal_text() -> String:

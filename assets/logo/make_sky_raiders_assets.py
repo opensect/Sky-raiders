@@ -11,7 +11,8 @@ SRC = f"{LOGO}/media-generation-sky-raiders-icon-0-50bc66d4-4530-450f-a497-08e8e
 ORANGE = (255, 114, 0)
 
 # ---------- 1. Icon: webp -> RGBA PNGs, white rounded corners -> transparent ----------
-im = Image.open(SRC).convert("RGBA")
+with Image.open(SRC) as _src:
+    im = _src.convert("RGBA")
 assert im.size == (1600, 1600), im.size
 px = im.load()
 W, H = im.size

@@ -43,7 +43,8 @@ func spawn_impact_fx(pos: Vector2, small: bool = false) -> void:
 	tw.tween_property(spr, "scale", spr.scale * 1.6, 0.25)
 	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(spr.queue_free)
-	g.audio.play("hit")
+	if g.audio != null:
+		g.audio.play("hit")
 
 
 # QA-092 (v3.7): pickup grab sparkle — the library coin-pickup
@@ -243,5 +244,6 @@ func _spawn_explosion_fx(pos: Vector2, radius: float) -> void:
 		var k := clampf(1.0 - d / (radius * 3.0), 0.0, 1.0)
 		if k > 0.0:
 			lp.add_shake(0.6 * k)
-	g.audio.play("explosion")
+	if g.audio != null:
+		g.audio.play("explosion")
 

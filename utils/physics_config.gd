@@ -95,7 +95,7 @@ const GRAVITY_THRUSTING := 50.0 # QA-141: reference owner gravity while thrustin
 const MAX_FALL := 600.0
 const REF_MOVE_BASE := 300.0 # QA-141: reference move-speed base (320-20) x wwf; headroom = base - v_along
 const JUMP_VELOCITY := -220.0
-const JUMP_CUT := 0.45 # variable jump height: release while rising cuts vy (KEPT — reference variable-jump not extracted)
+const JUMP_CUT := 0.55 # gentler tap-vs-hold range on mobile (was 0.45 — too abrupt)
 const AIR_CONTROL := 0.65
 
 # --- Jetpack (spec §5, §24.B) ---
@@ -106,9 +106,9 @@ const MAX_JET_RISE := 190.0
 const JET_AIR_ACCEL := 450.0 # reference thrusting initial accel 1.5 x 300 (was 1900)
 const FUEL_MAX := 100.0 # QA-141: reference 100 fuel, ~4.76 s full thrust (was 405 / 9.0 s, QA-132)
 const FUEL_DRAIN := 21.0 # QA-141: reference 0.35 x thrustFactor x 60 = max 21/s (was 45)
-const FUEL_REFILL_GROUND := 50.0 # KEPT — reference fuel regen not found (could-not-extract #3)
-const FUEL_REFILL_AIR := 25.0 # KEPT — reference fuel regen not found
-const FUEL_REGEN_DELAY := 0.5 # KEPT
+const FUEL_REFILL_GROUND := 35.0 # slowed from 50 — tank refills in ~2.9 s ground (was 2.0 s)
+const FUEL_REFILL_AIR := 18.0 # slowed from 25 — air regen ~5.6 s full refill (was 4.0 s)
+const FUEL_REGEN_DELAY := 0.6 # slight extra pause before regen (was 0.5)
 const FUEL_LOW_WARN := 25.0
 
 # --- Hit regions (spec §17.3) ---
@@ -150,7 +150,7 @@ const ICE_ACCEL := 500.0
 const ICE_MAX_SPEED := 350.0
 
 # --- Bounce pads (spec §22.E) ---
-const BOUNCE_VELOCITY := -750.0
+const BOUNCE_VELOCITY := -420.0 # was -750 — reference gravity is 300 px/s² (not 1400), so -750 sent players far too high
 const BOUNCE_COOLDOWN := 0.3
 
 # --- Explosive barrels (spec §22.C) ---
@@ -166,9 +166,9 @@ const BARREL_BLAST_RADIUS := 125.0
 const GRENADE_DRAG := 0.01
 const GRENADE_RESTITUTION := 0.1
 const GRENADE_REST_SPEED := 40.0
-const GRENADE_GRAVITY := 600.0 # Faster fall makes throws land predictably before the fuse ends.
-const GRENADE_THROW_SPEED := 900.0 # Longer, faster horizontal throw than the previous 700 px/s.
-const GRENADE_THROW_LIFT := 420.0 # Arc used for a level, unaimed throw only.
+const GRENADE_GRAVITY := 250.0 # QA-141 reference value (was 600 — caused overly steep arcs)
+const GRENADE_THROW_SPEED := 700.0 # was 900 — reduced to match lower gravity (250 vs old 600); grenades were flying too far
+const GRENADE_THROW_LIFT := 300.0 # was 420 — proportionally reduced with throw speed for a natural arc
 const GRENADE_THROWER_INHERIT := 0.45 # Preserve some running momentum without extreme range swings.
 
 # --- Firing while moving (spec §20.C) ---
@@ -218,6 +218,6 @@ const CAMERA_DEAD_ZONE := Vector2(120, 80)
 const CAMERA_LOOKAHEAD := 80.0
 
 # --- Misc ---
-const SPAWN_ENEMY_CLEARANCE := 150.0 # respawn never within this of a live enemy
-const RESPAWN_RETRY_DELAY := 0.5
+const SPAWN_ENEMY_CLEARANCE := 220.0 # was 150 — wider clearance prevents spawn-camping kills in the first frame
+const RESPAWN_RETRY_DELAY := 0.4 # was 0.5 — slightly faster retry so players don’t wait long when all spots are briefly blocked
 const STUCK_CHECK_INTERVAL := 1.0

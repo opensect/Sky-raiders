@@ -63,11 +63,11 @@ const TABLE := {
 	# 0.015: tight in bursts, slight bloom on a full-mag hold.
 	# QA-141: MP5 spread 0.087 rad (±5°), recoil_k kept 0.015.
 	# Damage 7, rate 0.06, mag 45, auto unchanged.
-	1: {"name": "SMG", "damage": 7, "rate": 0.06, "mag": 45, "reload": 1.75, "speed": 1400.0, "spread": 0.087, "pellets": 1, "explosive": false, "sound": "smg", "recoil": 15.0, "shake": 0.05, "auto": true, "life": 0.50, "gravity": 0.0, "knockback": 40.0, "recoil_k": 0.015, "flash": 1.1, "flash_t": 0.05, "falloff_min": 0.6},
+	1: {"name": "SMG", "damage": 9, "rate": 0.06, "mag": 45, "reload": 1.75, "speed": 1400.0, "spread": 0.087, "pellets": 1, "explosive": false, "sound": "smg", "recoil": 15.0, "shake": 0.05, "auto": true, "life": 0.50, "gravity": 0.0, "knockback": 40.0, "recoil_k": 0.015, "flash": 1.1, "flash_t": 0.05, "falloff_min": 0.6},
 	# QA-141: SPAS-12 — 6 pellets (was 7), 25 damage per pellet,
 	# each pellet an INDEPENDENT LCG angle in ±10° (the fixed
 	# [-15..15]° offset list is deleted — spec §9 superseded).
-	2: {"name": "Shotgun", "damage": 25, "rate": 0.75, "mag": 4, "reload": 2.5, "speed": 1300.0, "spread": 0.175, "pellets": 6, "explosive": false, "sound": "shotgun", "recoil": 220.0, "shake": 0.35, "auto": false, "life": 0.25, "gravity": 0.0, "knockback": 180.0, "recoil_k": 0.20, "flash": 1.6, "flash_t": 0.08, "falloff_min": 0.5, "falloff_start": 100.0},
+	2: {"name": "Shotgun", "damage": 25, "rate": 0.75, "mag": 6, "reload": 2.5, "speed": 1300.0, "spread": 0.175, "pellets": 6, "explosive": false, "sound": "shotgun", "recoil": 220.0, "shake": 0.35, "auto": false, "life": 0.25, "gravity": 0.0, "knockback": 180.0, "recoil_k": 0.20, "flash": 1.6, "flash_t": 0.08, "falloff_min": 0.5, "falloff_start": 100.0},
 	# QA-141: M93BA — 75 damage, 10000 px/s (≈ hitscan), life 0.15.
 	3: {"name": "Sniper", "damage": 75, "rate": 0.8, "mag": 3, "reload": 2.5, "speed": 10000.0, "spread": 0.0, "pellets": 1, "explosive": false, "sound": "sniper", "recoil": 180.0, "shake": 0.40, "auto": false, "life": 0.15, "gravity": 0.0, "knockback": 220.0, "recoil_k": 0.15, "flash": 1.8, "flash_t": 0.08, "falloff_min": 0.9},
 	# QA-106 (v3.8): rocket flies STRAIGHT in the shooting direction
@@ -81,7 +81,7 @@ const TABLE := {
 	4: {"name": "Rocket Launcher", "damage": 100, "rate": 1.25, "mag": 3, "reload": 4.0, "speed": 1800.0, "spread": 0.0, "pellets": 1, "explosive": true, "sound": "rocket", "recoil": 260.0, "shake": 0.50, "auto": true, "life": 0.7, "gravity": 0.0, "knockback": 400.0, "recoil_k": 0.25, "flash": 2.0, "flash_t": 0.08, "falloff_min": 1.0},
 	# QA-141: D.EAGLE — damage 8, rate 0.25, mag 15, reload 1.25,
 	# speed 1300, spread 0.035 rad (±2°), life 0.38 (500/1300).
-	5: {"name": "Pistol", "damage": 8, "rate": 0.25, "mag": 15, "reload": 1.25, "speed": 1300.0, "spread": 0.035, "pellets": 1, "explosive": false, "sound": "pistol", "recoil": 20.0, "shake": 0.05, "auto": false, "life": 0.38, "gravity": 0.0, "knockback": 40.0, "recoil_k": 0.03, "flash": 1.0, "flash_t": 0.05, "falloff_min": 0.65},
+	5: {"name": "Pistol", "damage": 12, "rate": 0.25, "mag": 15, "reload": 1.25, "speed": 1300.0, "spread": 0.035, "pellets": 1, "explosive": false, "sound": "pistol", "recoil": 20.0, "shake": 0.05, "auto": false, "life": 0.38, "gravity": 0.0, "knockback": 40.0, "recoil_k": 0.03, "flash": 1.0, "flash_t": 0.05, "falloff_min": 0.65},
 }
 
 # QA-141: the fixed shotgun spread list is DELETED. reference gives each
