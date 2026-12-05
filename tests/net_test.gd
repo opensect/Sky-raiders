@@ -440,6 +440,11 @@ func _repl_sim_deliver_recorded() -> void:
 			g.replsim_test._repl_sim_shadow.spawn_player_remote(d.get("data", {}))
 		elif d.get("kind", "") == "player_list_remote":
 			g.replsim_test._repl_sim_shadow.player_list_remote(d.get("data", []))
+		elif d.get("kind", "") == "spawn_pickup_remote":
+			# Late-joiner pickup catch-up: deliver the host's
+			# pickups to the shadow exactly as the network would.
+			var pd: Dictionary = d.get("data", {})
+			g.replsim_test._repl_sim_shadow.spawn_pickup_remote(pd.get("pos", Vector2.ZERO), pd.get("pname", ""), pd.get("kind", 1), pd.get("spot", -1))
 	g.replsim_test._repl_sim_sent.clear()
 
 
@@ -466,6 +471,40 @@ func _repl_sim_snapshot(seq: int, pos: Vector2, vel: Vector2, k: int = 0, d: int
 		"p": pos, "v": vel, "aim": 0.0, "face": 1,
 		"wpn": 0, "hp": 100, "k": k, "d": d, "al": al, "fuel": 100.0,
 		"ls": ls, "mag": 30, "gr": 2, "sf": 0, "sh": 0}
+
+
+# Phase 2: a CLIENT intent payload, built with exactly the same keys
+# the real client branch of _send_move_snapshot sends
+# (mx/my/jh/jp/ff/aim/face/resp/fire/rel/wpn/seq/st/id). Used by the
+# link-matrix, scaling and R1 steps so the harness streams the same
+# dictionary the game streams — not a shape the game never sends.
+func _repl_sim_intent(seq: int, pid: int, mx: float, resp: bool) -> Dictionary:
+	return {"seq": seq, "st": float(seq) * 0.033, "id": pid, "mx": mx, "my": 0.0,
+		"jh": false, "jp": false, "ff": false, "aim": 0.0, "face": 1,
+		"resp": resp, "fire": false, "rel": false, "wpn": 0}
+
+
+# Phase 2: reset a player copy's snapshot-receive state so one link
+# config (or one measurement) starts clean: no stale buffer, no
+# stale seq guard, no net counters carried over from the previous run.
+# Does NOT move the player or touch its health/aliveness.
+func _repl_sim_reset_snapshot_state(p) -> void:
+	var s = p.player_sync
+	s._last_snap_seq = -1
+	s._snapshots.clear()
+	s._snap_resync = true
+	s._net_recv_count = 0
+	s._net_lost_count = 0
+	s._net_dup_count = 0
+	s._net_ooo_count = 0
+	p._last_corr_seq = -1
+	p._reconcile_active = false
+	p._reconcile_target = p.position
+
+
+# Phase 2: on-the-wire size of a snapshot payload, in bytes.
+func _repl_sim_payload_bytes(d: Dictionary) -> int:
+	return var_to_bytes(d).size()
 
 
 func _repl_sim_track(pos: Vector2, frame_delta: float) -> void:

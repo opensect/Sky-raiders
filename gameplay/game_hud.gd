@@ -15,7 +15,7 @@ const POWERUP_TIPS := {
 	8: "Blocks damage for 7s.",
 	9: "Increases movement speed for 8s.",
 	10: "Refills jetpack fuel and boosts it for 15s.",
-	11: "Sweeps an enemy from your platform.",
+	11: "Shoots a tornado in the direction you face — it sweeps up enemies in its path.",
 	12: "Strikes an enemy on your platform for half their health.",
 	13: "Makes you hard to see for 10s.",
 }
@@ -208,7 +208,7 @@ func _update_skyfall_hud() -> void:
 				restriction = " Another boost is active."
 			elif timed and carrying:
 				restriction = " Drop the flag before using it."
-			elif kind in [11, 12]:
+			elif kind == 12:
 				restriction = " Needs an enemy on your platform."
 			btn.tooltip_text = "%s — %s Tap to activate.%s%s" % [power_name, POWERUP_TIPS.get(kind, ""), restriction, " Waiting for host confirmation." if activation_pending else ""]
 		else:

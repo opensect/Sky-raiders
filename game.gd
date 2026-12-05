@@ -379,7 +379,7 @@ var _sf_strike_l4: Dictionary = {} # pending L4 strike {peer, pos, ring, bolt, t
 var _sf_still_pos: Dictionary = {}
 var _sf_still_since: Dictionary = {}
 var _sf_trap_l5: Dictionary = {}
-var _wind_tornado_node: Node2D = null # QA-135: the active Wind Blast tornado (tests read it)
+var _wind_tornado_node: Node2D = null # Wind Blast: the most recent tornado projectile (tests read it)
 var _sf_hazard_fx: Array = [] # {kind, rect, flame, lava, magma} hazard visuals
 var _sf_pendulums: Array = [] # QA-137: {pivot, len, node, chain, ball, angle, tick} swinging wrecking balls
 # QA-129 (v3.11): bridge wind gusts — every 15 s the bridge wind
@@ -767,11 +767,11 @@ func _sf_clear_strike_l4_marker() -> void:
 
 
 @rpc("any_peer", "call_local")
-func show_wind_tornado_fx(pos: Vector2) -> void:
+func spawn_wind_tornado(pos: Vector2, dir_x: float, activator_peer: int, activator_team: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
-	skyfall_dynamics.show_wind_tornado_fx(pos)
+	skyfall_dynamics.spawn_wind_tornado(pos, dir_x, activator_peer, activator_team)
 
 
 # --- Skyfall power-ups: RARER than weapons (user rule, 2026-11-20).
@@ -1087,6 +1087,12 @@ func _physics_process(_delta: float) -> void:
 # reading — the ported value is effectively a per-weapon sign, and
 # the visible easing comes from REF_VIEW_EASE_RATE below (so a
 # weapon switch never jumps the view in one frame).
+# 2026-12-05: the rocket's -1 sign was REMOVED (REF_SPEED_BASE[4] 1 -> 1300).
+# It flipped the camera offset to -40 px, so every rocket pickup or switch
+# swung the whole view 80 px in 0.33 s — the "screen shakes the moment I
+# touch a powerup" Vijay reported (probe: only the rocket moved the camera;
+# every other pickup measured 0.0 px). The camera now leads the aim/facing
+# direction for every weapon, and no pickup moves it.
 #
 # PIXEL SCALE (Frag Arena choice, not a reference number): reference returns a
 # unitless int in [-1, 1]; it is mapped to +/-REF_VIEW_OFFSET_PX px
@@ -1109,7 +1115,7 @@ func _physics_process(_delta: float) -> void:
 # offset would apply twice.
 # =====================================================================
 const REF_VIEW_OFFSET := {0: 0.45, 1: 0.40, 2: 0.45, 3: 0.70, 4: 0.65, 5: 0.25} # Weapon::getViewOffset (+0x28c)
-const REF_SPEED_BASE := {0: 1300, 1: 1400, 2: 1300, 3: 10000, 4: 1, 5: 1300} # Weapon +0x2b4 (see assumption above)
+const REF_SPEED_BASE := {0: 1300, 1: 1400, 2: 1300, 3: 10000, 4: 1300, 5: 1300} # Weapon +0x2b4 (see assumption above). Rocket was 1 (reference table) — that flipped the view offset to -1, so every rocket pickup/switch swung the camera 80 px in 0.33 s: the "shake the moment I touch a powerup" (2026-12-05, probe: only the rocket moved the camera, every other pickup 0.0 px). The reference reading is unproven, so the rocket now matches the other weapons (+1): the camera always leads the aim/facing direction.
 const REF_VIEW_OFFSET_PX := 40.0
 const REF_VIEW_EASE_RATE := 240.0 # px/s, same rate as _cam_look
 
@@ -1230,7 +1236,7 @@ func _process(delta: float) -> void:
 	game_feed._update_broadcast(delta)
 	game_pickups._update_pickup_spawn(delta)
 	_update_skyfall_powerups(delta) # Skyfall and arena power-up spawn/respawn loop.
-	game_pickups._update_join_timeout(delta)
+	game_spawn._update_join_timeout(delta)
 	game_spawn._retry_spawn_if_needed(delta)
 	game_match._update_match_timer(delta)
 	arena_builder._update_lava(delta)
@@ -1241,9 +1247,10 @@ func _process(delta: float) -> void:
 
 # QA-145 ITEM 2: one reference getViewOffsetV4 step for the equipped
 # weapon. Returns the smoothed value in [-1, 1]. Under the
-# speed-base reading this saturates to +1 (rifle/smg/shotgun/
-# sniper/pistol) or -1 (rocket) on the first call — see the block
-# above _process for the arithmetic.
+# speed-base reading this saturates to +1 on the first call for every
+# weapon — the rocket's -1 was removed 2026-12-05 (it swung the camera
+# 80 px on every rocket pickup/switch). See the block above _process
+# for the arithmetic.
 func _ref_view_offset_step(weapon_id: int) -> float:
 	var vo: float = float(REF_VIEW_OFFSET.get(weapon_id, 0.45))
 	var sb: float = float(REF_SPEED_BASE.get(weapon_id, 1300))
@@ -1755,21 +1762,15 @@ func _on_server_disconnected() -> void:
 
 # QA-140 (v3.15): thin wrappers for the GamePickups module.
 # on_pickup_gone is called from pickup.gd; spawn_pickup_remote is @rpc.
-func on_pickup_gone(spot_idx: int) -> void:
-	game_pickups.on_pickup_gone(spot_idx)
+func on_pickup_gone(spot_idx: int, grabbed: bool = true) -> void:
+	game_pickups.on_pickup_gone(spot_idx, grabbed)
 
 
 @rpc("any_peer", "call_local")
 func spawn_pickup_remote(pos: Vector2, pname: String, kind: int, spot_idx: int = -1) -> void:
-	var sender := multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != 1:
-		return
-	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:
-		return
-	if pname.is_empty() or pname.length() > 64 or kind not in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
-		return
-	if pickups_node.get_child_count() >= 64:
-		return
+	# Pure delegate — all validation and instantiation live in
+	# GamePickups.spawn_pickup_remote, so the rules cannot drift
+	# apart between this RPC entry and the module.
 	game_pickups.spawn_pickup_remote(pos, pname, kind, spot_idx)
 
 

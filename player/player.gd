@@ -85,6 +85,16 @@ const GRENADE_SCENE: PackedScene = preload("res://weapons/grenade.tscn")
 const WEAPONS := WeaponData.TABLE
 
 const GUN_LENGTH := 49.0 # Keep held weapons clear without covering the player silhouette.
+# FIX 2026-12-05: per-weapon on-screen gun length. Every gun is
+# GUN_LENGTH except the pistol (weapon 5), which is 20% shorter
+# (39.2 px) so the sidearm reads smaller than the primaries.
+# gun_length() is the single place the length is read from
+# (player_visuals gun scale, gun position, muzzle math).
+const GUN_LENGTH_BY_WEAPON := {5: 39.2}
+
+
+func gun_length(weapon_id: int) -> float:
+	return float(GUN_LENGTH_BY_WEAPON.get(weapon_id, GUN_LENGTH))
 
 var peer_id: int = 0
 var player_index: int = 1
@@ -322,7 +332,8 @@ var wind_force: Vector2 = Vector2.ZERO
 var _shield_ring: Polygon2D # blue ring, shown while the shield is up
 var _regen_timer: float = 0.0 # QA-120: counts down after taking damage; regen starts at 0
 var _fx_shield: Sprite2D # QA-119: power-up effect layers (assets/powerups_effects/)
-var _fx_speed: Sprite2D
+# _fx_speed is GONE (Vijay 2026-12-05): the static speed trails
+# picture was replaced by the X-Men system in speed_afterimages.gd.
 var _fx_wind: Sprite2D
 var _fx_thunder: Sprite2D
 var _fx_invis: Sprite2D
@@ -888,12 +899,12 @@ func activate_slot(idx: int) -> bool:
 	return player_powerups.activate_slot(idx)
 
 
-# Fire an instant power-up. Wind Blast sweeps the
-# enemy on the activator's platform into a tornado and throws them
-# down (no damage); Thunder Strike halves that enemy's current
-# health. Wind/thunder are host-authoritative: a client asks the
-# host with an RPC, passing the target the tap already picked (in
-# the sim the peer IS the host).
+# Fire an instant power-up. Wind Blast shoots a tornado in the
+# activator's facing direction (always fires on tap — no target
+# needed); Thunder Strike halves that enemy's current health
+# (needs an enemy on the same platform, picked at tap time).
+# Wind/thunder are host-authoritative: a client asks the host with
+# an RPC (in the sim the peer IS the host).
 # QA-132: wind + thunder announce themselves in the feed, so the
 # player sees the activation even when no enemy is in range.
 func _apply_instant(kind: int, target: Node2D = null) -> bool:
@@ -901,8 +912,8 @@ func _apply_instant(kind: int, target: Node2D = null) -> bool:
 
 
 @rpc("any_peer", "call_local")
-func request_wind_blast(target_peer: int) -> void:
-	return player_powerups.request_wind_blast(target_peer)
+func request_wind_blast() -> void:
+	return player_powerups.request_wind_blast()
 
 
 @rpc("any_peer", "call_local")
@@ -917,21 +928,6 @@ func request_thunder_strike(target_peer: int) -> void:
 @rpc("any_peer", "call_local")
 func request_weapon_drop(kind: int, pos: Vector2) -> void:
 	return player_powerups.request_weapon_drop(kind, pos)
-
-
-# Host only: the Wind Blast tornado. The target (same platform +
-# same height as the activator, picked at tap time and re-validated
-# here) gets a tornado at their feet, is swept into it (pulled to
-# the centre for 0.7 s), then thrown DOWN off the platform. No
-# damage; a shield does not stop the push (movement, not damage).
-# The throw goes toward the NEAREST edge of the shared platform
-# (a downward velocity alone cannot leave a solid platform — the
-# floor blocks it), so the victim clears the edge and falls below.
-# The sweep itself runs on the victim's owning peer (see
-# apply_wind_sweep) so it works for remote victims too; a test bot
-# (fake peer, no live connection) is driven on the host copy.
-func _do_wind_blast(target: Node2D) -> bool:
-	return player_powerups._do_wind_blast(target)
 
 
 @rpc("any_peer")

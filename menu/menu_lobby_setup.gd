@@ -425,17 +425,31 @@ func _refresh_lobby_list() -> void:
 
 
 func _on_max_pressed(n: int) -> void:
+	# Kept for compatibility: the old 2/4/6/8/10/12 selector called
+	# this; the stepper (v4.3 tweaks) calls _on_max_stepped below.
+	# Both write the same GameData.max_players.
 	m.menu_ui._click()
 	GameData.max_players = clampi(n, 2, 12)
 	_refresh_max_buttons()
 
 
+# Stepper (v4.3 tweaks, Vijay): − / + moves the max by 2,
+# clamped to 2..12 — the same values the old selector offered.
+func _on_max_stepped(delta: int) -> void:
+	m.menu_ui._click()
+	GameData.max_players = clampi(GameData.max_players + delta * 2, 2, 12)
+	_refresh_max_buttons()
+
+
 func _refresh_max_buttons() -> void:
-	for i in m._max_buttons.size():
-		var n: int = [2, 4, 6, 8, 10, 12][i]
-		var b: Button = m._max_buttons[i]
-		b.text = ("✓ " if n == GameData.max_players else "") + str(n)
-		m.menu_ui._style_selected(b, n == GameData.max_players, 22) # v3.6 QA-068: 64 px buttons, 22 px font (was 20)
+	# Stepper readout (v4.3 tweaks): the number label shows the
+	# current max; the − / + buttons disable at the ends (2 / 12).
+	if m._max_value_label != null:
+		m._max_value_label.text = str(GameData.max_players)
+	if m._max_minus_btn != null:
+		m._max_minus_btn.disabled = GameData.max_players <= 2
+	if m._max_plus_btn != null:
+		m._max_plus_btn.disabled = GameData.max_players >= 12
 
 
 func _on_private_toggled(on: bool) -> void:
@@ -460,7 +474,11 @@ func _update_my_ip_label() -> void:
 		return
 	var ip := LanDiscovery.lan_ip()
 	if ip != "":
-		m._my_ip_label.text = "Your IP on this Wi-Fi: " + ip + "  —  if you host, friends can type this number to join."
+		# Short form (v4.3): the LAN screen's IP bar is one line.
+		# Friends no longer type the IP to join (simplified join:
+		# tap the room, or type its room code), so the tail says
+		# that instead.
+		m._my_ip_label.text = "Your IP on this Wi-Fi: " + ip + " — friends tap your room to join."
 	else:
 		m._my_ip_label.text = "No Wi-Fi IP found — connect to Wi-Fi or a hotspot first."
 

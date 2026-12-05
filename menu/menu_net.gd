@@ -63,18 +63,29 @@ func _create_room() -> bool:
 	return true
 
 
-func _on_join_pressed() -> void:
-	m.menu_ui._click()
-	var ip = m._ip_input.text.strip_edges()
+func _request_join_room(room: Dictionary) -> void:
+	# Single gate for every join path (tap a room, room code,
+	# quick match). Public rooms join straight away; a private
+	# room asks for its password in a popup first — the password
+	# is still validated by the HOST in register_lobby_player, so
+	# a wrong password comes back as join_rejected and the prompt
+	# re-opens. No IP or password is ever typed up front.
+	var ip := String(room.get("ip", ""))
 	if ip == "":
-		m._set_status("Type the host IP first, or tap a game found below.")
 		return
-	join_game(ip, m._join_password_input.text.strip_edges())
+	if String(room.get("status", "")) != "lobby":
+		m._set_status("That room is already in a match.")
+		return
+	if bool(room.get("private", false)):
+		m.menu_multiplayer._show_password_prompt(room)
+		return
+	join_game(ip)
 
 
 func _on_quick_match_pressed() -> void:
 	# Join the first open lobby room with space. Private rooms and
-	# rooms already playing are skipped.
+	# rooms already playing are skipped (a private room needs its
+	# password typed in the popup — quick match never asks).
 	m.menu_ui._click()
 	for room in m._discovery.get_rooms():
 		if String(room.get("status", "")) != "lobby":
@@ -83,15 +94,16 @@ func _on_quick_match_pressed() -> void:
 			continue
 		if int(room.get("players", 99)) >= int(room.get("max_players", 0)):
 			continue
-		join_game(String(room["ip"]))
+		_request_join_room(room)
 		return
-	m._set_status("No open rooms found — tap REFRESH, type the host IP, or host your own room.")
+	m._set_status("No open rooms found — tap REFRESH or host your own room.")
 
 
 func _on_join_code_pressed() -> void:
 	# QA-078: join by room code — look the code up in the rooms
-	# discovered on this Wi-Fi and join that room's IP. Private
-	# rooms still need their password (the password field above).
+	# discovered on this Wi-Fi and join that room's IP. A private
+	# room asks for its password in the popup (no password field
+	# on the screen any more).
 	m.menu_ui._click()
 	var code = m._room_code_input.text.strip_edges().to_upper()
 	if code == "":
@@ -101,10 +113,7 @@ func _on_join_code_pressed() -> void:
 		code = "FRAG-" + code
 	for room in m._discovery.get_rooms():
 		if GameData.room_code(String(room["ip"]), String(room["room_name"])) == code:
-			if String(room.get("status", "")) != "lobby":
-				m._set_status("That room is already in a match.")
-				return
-			join_game(String(room["ip"]), m._join_password_input.text.strip_edges())
+			_request_join_room(room)
 			return
 	m._set_status("No room with code %s on this Wi-Fi — tap REFRESH and try again." % code)
 
@@ -139,6 +148,7 @@ func join_game(ip: String, password: String = "") -> void:
 
 func _on_connected() -> void:
 	m._joining = false
+	m.menu_multiplayer._pending_join_room = {}
 	m._set_status("Connected, waiting for game...")
 	m._is_host = false
 	m.menu_ui._show_only(m._lobby_panel)
@@ -164,7 +174,7 @@ func _on_connection_failed() -> void:
 	_close_peer()
 	m._peer = null
 	m.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	m._set_status("Could not reach that host. Check the IP and Wi-Fi, then tap JOIN to retry.")
+	m._set_status("Could not reach that host. Check the Wi-Fi, then tap the room again to retry.")
 
 
 func _my_lobby_info() -> Dictionary:
@@ -220,6 +230,12 @@ func join_rejected(reason: String) -> void:
 	m._peer = null
 	m.menu_ui._show_only(m._mp_panel)
 	m._set_status("Could not join: " + reason)
+	# Wrong password for a private room: re-open the password
+	# prompt (with the error) so the player can retry right away
+	# instead of having to find the room and tap it again. Any
+	# other rejection (room full) just leaves the status message.
+	if reason == "Wrong room password." and not m.menu_multiplayer._pending_join_room.is_empty():
+		m.menu_multiplayer._show_password_prompt(m.menu_multiplayer._pending_join_room, true)
 
 
 func set_ready(ready: bool) -> void:
@@ -439,7 +455,7 @@ func _refresh_room_list() -> void:
 	rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["ip"]) < String(b["ip"]))
 	if rooms.is_empty():
 		var none := Label.new()
-		none.text = "No rooms found yet — make sure both phones are on the same Wi-Fi, or type the host IP above."
+		none.text = "No rooms found yet — make sure both phones are on the same Wi-Fi, then tap REFRESH."
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.add_theme_font_size_override("font_size", 18)
 		none.add_theme_color_override("font_color", m.UI_FONT_MUTED)
@@ -447,19 +463,30 @@ func _refresh_room_list() -> void:
 		return
 	# The LAN screen intentionally fits without page scrolling. Show
 	# the first four room cards; manual IP/code join and Quick Match
-	# remain available when discovery finds more rooms.
+	# remain available when discovery finds more rooms. The cards
+	# are 40 px (v4.3, was 62, then 44) to match the fields and
+	# buttons inside the frame — the list scrolls inside the panel.
+	# (_style_button's flat face carries 10 px top/bottom margins,
+	# so the face is slimmed to 2 px here, or the card would still
+	# render 44 px tall.)
 	var visible_count: int = mini(rooms.size(), 4)
 	for room_index in visible_count:
 		var room: Dictionary = rooms[room_index]
-		var ip := String(room["ip"])
 		var map_name := GameData.MAP_NAMES[int(room.get("map_id", 0))] if int(room.get("map_id", 0)) < GameData.MAP_NAMES.size() else "?"
 		var mode_name := GameData.MODE_NAMES[int(room.get("mode", 0))] if int(room.get("mode", 0)) < GameData.MODE_NAMES.size() else "?"
 		var lock := " 🔒" if bool(room["private"]) else ""
 		var b := Button.new()
 		b.text = "%s%s (%d/%d) | %s | %s" % [String(room["room_name"]), lock, int(room["players"]), int(room["max_players"]), map_name, mode_name]
-		b.custom_minimum_size = Vector2(0, 62)
+		b.custom_minimum_size = Vector2(0, 40)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		m.menu_ui._style_button(b, 19, 62)
+		m.menu_ui._style_button(b, 18, 40)
+		for kind in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = b.get_theme_stylebox(kind)
+			if sb != null:
+				var slim: StyleBox = sb.duplicate()
+				slim.content_margin_top = 2
+				slim.content_margin_bottom = 2
+				b.add_theme_stylebox_override(kind, slim)
 		var full: bool = int(room["players"]) >= int(room["max_players"])
 		var playing: bool = String(room["status"]) != "lobby"
 		b.disabled = full or playing
@@ -467,14 +494,14 @@ func _refresh_room_list() -> void:
 			b.text += " (FULL)"
 		elif playing:
 			b.text += " (IN GAME)"
-		b.pressed.connect(join_game.bind(ip))
+		b.pressed.connect(_request_join_room.bind(room))
 		m._host_buttons.add_child(b)
 		m.menu_ui._connect_scroll_button(b, m._mp_scroll)
 	if rooms.size() > visible_count:
 		var more := Label.new()
-		more.text = "+%d more rooms — use Quick Match or enter a host IP" % (rooms.size() - visible_count)
+		more.text = "+%d more rooms — use Quick Match or join by room code" % (rooms.size() - visible_count)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		more.add_theme_font_size_override("font_size", 15)
+		more.add_theme_font_size_override("font_size", 18)
 		more.add_theme_color_override("font_color", m.UI_FONT_MUTED)
 		m._host_buttons.add_child(more)
 

@@ -252,7 +252,7 @@ func _sf_update_comeback(delta: float) -> void:
 	var kind := randi_range(8, 13)
 	var pos := Vector2(700, 10548) if trail == 0 else Vector2(2900, 10548)
 	var pname := "sfcomeback_" + str(Time.get_ticks_msec()) + "_" + str(trail)
-	g.rpc("spawn_pickup_remote", pos, pname, kind, spot)
+	g.game_pickups.spawn_pickup(pos, kind, spot, pname)
 
 
 func _sf_update_random_events(delta: float) -> void:
@@ -300,13 +300,26 @@ func _sf_event_supply_drop() -> void:
 	var plats: Array = g.MAPS[g.map_id].get("platforms", [])
 	if plats.is_empty():
 		return
-	var r: Rect2 = plats[randi() % plats.size()]
+	# Skip collapsing / trapdoor platforms: a drop there floats in
+	# mid-air over a gap once the platform gives way.
+	var bad_idx := {}
+	for i in g.MAPS[g.map_id].get("collapsing", []):
+		bad_idx[int(i)] = true
+	for i in g.MAPS[g.map_id].get("trapdoors", []):
+		bad_idx[int(i)] = true
+	var choices: Array = []
+	for i in plats.size():
+		if not bad_idx.has(i):
+			choices.append(i)
+	if choices.is_empty():
+		return
+	var r: Rect2 = plats[int(choices[randi() % choices.size()])]
 	var pos := r.get_center() + Vector2(0, -60)
 	var kind := randi_range(1, 6) if randi() % 2 == 0 else randi_range(8, 13)
 	var pname := "sfsupply_" + str(Time.get_ticks_msec())
 	# Event drops do NOT count toward the FT-SF-RARITY test — that
 	# test measures the regular spawn loop only.
-	g.rpc("spawn_pickup_remote", pos, pname, kind, -1)
+	g.game_pickups.spawn_pickup(pos, kind, -1, pname)
 	# QA-145 (v4.1, Worker T): the drop was announced in the feed
 	# but invisible across the tower — RPC the beacon too, so every
 	# peer sees the green pillar marking the landing spot.
@@ -751,9 +764,10 @@ func _sf_update_thunder_trap_l5(delta: float) -> void:
 
 func show_thunder_trap_telegraph(pos: Vector2) -> void:
 	# QA-143 ITEM 11: the trap's 0.6 s warning — red ground ring
-	# + the LATEST thunder asset (assets/user_assets_v3/
-	# thunder_strike.png, 1252x1568, so scale 0.25 keeps the bolt
-	# ~310 px tall like the L4 telegraph). RPC'd by the host, so
+	# + Vijay's generated thunder bolt
+	# (assets/powerups_effects/thunder_bolt.png, 1024x1280, so
+	# scale 0.25 keeps the bolt ~320 px tall like the L4
+	# telegraph). RPC'd by the host, so
 	# every peer draws it; it frees itself after 0.6 s, in step
 	# with the host's strike countdown.
 	var ring := Line2D.new()
@@ -780,50 +794,34 @@ func show_thunder_trap_telegraph(pos: Vector2) -> void:
 	tw.tween_callback(bolt.queue_free)
 
 
-func show_wind_tornado_fx(pos: Vector2) -> void:
-	# QA-145 (v4.1): Wind Blast tornado — the user's fire-tornado
-	# frames (3 rotation variants) as an AnimatedSprite2D at ~8 fps,
-	# replacing the QA-135 code-drawn funnel (4 ellipses + dust
-	# sprite — the tornado frames already carry embers/dust at the
-	# base, so the dust sprite is dropped). Mechanics untouched
-	# (pull 0.7 s, throw down, no damage, shield does not stop it).
-	# The tornado is now FIRE-coloured for a wind power-up — a
-	# slight thematic mismatch, but exactly what the user asked.
+func spawn_wind_tornado(pos: Vector2, dir_x: float, activator_peer: int, activator_team: int) -> void:
+	# Wind Blast tornado PROJECTILE (Vijay 2026-12-05: "it should
+	# shoot the tornado in the same direction as I am"). Replaces
+	# the old show_wind_tornado_fx, which drew ONE stationary
+	# tornado at a chosen enemy's feet for ~1.2 s — the tap only
+	# fired when an enemy stood on the same platform, so most taps
+	# did nothing at all. This spawns a WindTornado node that
+	# travels in the activator's facing direction (520 px/s,
+	# 1.6 s, ~830 px) and sweeps up every enemy it passes. The
+	# visual is the same fire-tornado frames at 8 fps as before.
 	# Sender guard: only the host (id 1, or 0 in a local sim) may
-	# trigger it. Spins for ~1 s, then fades.
+	# trigger it. Several tornadoes can be in flight at once, so
+	# a new one no longer frees the previous one — _wind_tornado_node
+	# just points at the most recent (tests read it).
 	var sender = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	g.audio.play("wind")
-	if g._wind_tornado_node != null and is_instance_valid(g._wind_tornado_node):
-		g._wind_tornado_node.queue_free()
-	var n := Node2D.new()
-	n.position = pos + Vector2(0, -90)
-	n.z_index = 6
-	g.add_child(n)
-	var frames := SpriteFrames.new()
-	frames.add_animation("spin")
-	frames.set_animation_speed("spin", 8.0)
-	frames.set_animation_loop("spin", true)
-	for ftex in GameAssets.FX_TEX_FIRE_TORNADO:
-		frames.add_frame("spin", ftex)
-	var torn := AnimatedSprite2D.new()
-	torn.sprite_frames = frames
-	torn.animation = "spin"
-	torn.scale = Vector2(0.8, 0.8)
-	torn.play()
-	n.add_child(torn)
-	g._wind_tornado_node = n
-	var tw = g.create_tween()
-	tw.tween_property(n, "rotation", TAU, 0.55)
-	tw.tween_property(n, "rotation", TAU * 2.0, 0.45)
-	tw.tween_property(n, "modulate:a", 0.0, 0.2)
-	tw.tween_callback(n.queue_free)
-	tw.tween_callback(_clear_wind_tornado_node.bind(n))
+	var torn := WindTornado.new()
+	torn.setup(g, dir_x, activator_peer, activator_team)
+	torn.position = pos
+	g.add_child(torn)
+	g._wind_tornado_node = torn
+	torn.tree_exited.connect(_clear_wind_tornado_node.bind(torn))
 
 
 func _clear_wind_tornado_node(n: Node2D) -> void:
-	# QA-135: the tornado frees itself after the fade — clear the
+	# A tornado frees itself at the end of its flight — clear the
 	# reference, or it dangles and any later typed read of it
 	# errors ("Trying to assign invalid previously freed
 	# instance"). Only clears if it still points at THIS tornado

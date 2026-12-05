@@ -19,6 +19,10 @@ var p # the owner (player/player.gd)
 const SPEED_BOOST_MULT := 1.5 # QA-132: was 1.3 — barely noticeable
 const JETPACK_BOOST_MULT := 1.4
 const FLAG_CARRY_SPEED_MULT := 0.85
+# FIX 2026-12-05: firing while running on the ground slows the
+# player to 60% of run speed (300 -> 180 px/s) — you cannot sprint
+# at full speed while shooting. Ground only, and only while firing.
+const FIRING_SPEED_MULT := 0.6
 
 
 
@@ -264,6 +268,13 @@ func _apply_movement(delta: float) -> void:
 		max_speed *= SPEED_BOOST_MULT
 	if p.carrying_flag != 0:
 		max_speed *= FLAG_CARRY_SPEED_MULT
+	# FIX 2026-12-05: firing while running on the ground slows the
+	# player (FIRING_SPEED_MULT above). Ground only — air speed is
+	# untouched — and only while actually firing. Local players
+	# report _want_fire; host-simulated remote players report
+	# _remote_firing (their _want_fire is never set by input).
+	if on_floor and (p._want_fire or p._remote_firing):
+		max_speed *= FIRING_SPEED_MULT
 	if p._on_ladder:
 		# QA-112: ladder climb - no gravity, no jump, no jetpack.
 		# Climb 200 px/s on the stick; horizontal at half speed;

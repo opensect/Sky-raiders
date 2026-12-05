@@ -13,6 +13,7 @@ enum WeaponState { READY, FIRING, RELOADING }
 
 
 var p # the owner (player/player.gd)
+var effects: PowerupEffects # instant wind/thunder execution (see powerup_effects.gd)
 var _activation_pending := false
 var _activation_pending_left := 0.0
 
@@ -37,25 +38,19 @@ var _activation_pending_left := 0.0
 # carrying_flag is set by game.gd (Vertical CTF): 0 none, 1 RED
 # flag, 2 BLUE flag. wind_force is set by game.gd every frame on
 # Skyfall wind zones (Vector2.ZERO on every other map).
-const SHIELD_DURATION := 7.0 # QA-119: was 6.0 (user 2026-11-20 ~20:48)
-const SPEED_DURATION := 8.0 # QA-132: was 7.0 (speed is now x1.5, see below)
-const JETPACK_BOOST_DURATION := 10.0 # was 15.0 — 15 s was too dominant; 10 s is still impactful
-const INVISIBILITY_DURATION := 10.0 # QA-119: user corrected 4 -> 10 s (2026-11-20 ~20:49)
-const MAX_STORED_BOOSTS := 3
+# Kind data (names, timed kinds, durations, max stored) lives in
+# PickupKinds; the wind/thunder constants and execution live in
+# PowerupEffects. This module keeps only the rules.
 # QA-143: reference gun slots - the rifle plus at most ONE extra gun
 # (SLC::addWeapon 0x8e6934: primary + secondary, then the pistol
 # sidearm). A second extra drops the first one as a world pickup.
 const MAX_SLOT_EXTRAS := 1
-const TIMED_BOOST_KINDS: Array[int] = [8, 9, 10, 13] # shield, speed, jetpack, invisibility
-const PU_NAMES := {8: "Shield", 9: "Speed Boost", 10: "Jetpack Boost", 11: "Wind Blast", 12: "Thunder Strike", 13: "Invisibility"} # QA-132: feed messages
-const WIND_SWEEP_TIME := 0.7 # QA-135: tornado pulls the victim in for 0.7 s, then throws them down
-const WIND_THROW_DOWN := 700.0 # was 950 — 950 was too punishing; 700 still clears the platform edge
-const WIND_THROW_SIDE := 700.0 # QA-135: throw sideways velocity — toward the NEAREST platform edge, so the victim actually leaves the platform (a downward velocity alone is blocked by the floor)
 
 
 
 func _init(owner) -> void:
 	p = owner
+	effects = PowerupEffects.new(owner)
 
 
 func give_pickup(kind: int, play_pickup_sound: bool = true) -> void:
@@ -64,7 +59,7 @@ func give_pickup(kind: int, play_pickup_sound: bool = true) -> void:
 	var sender = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
-	if kind not in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
+	if kind not in PickupKinds.VALID_KINDS:
 		return
 	# 1 SMG, 2 Shotgun, 3 Sniper, 4 Rocket, 5 Health, 6 Grenades
 	if kind >= 1 and kind <= 4:
@@ -139,9 +134,9 @@ func apply_powerup(kind: int, show_feedback: bool = true) -> void:
 		return
 	if p.stored_boosts.has(kind):
 		if show_feedback:
-			_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
+			_pu_feed("Already carrying %s" % PickupKinds.kind_name(kind))
 		return # same kind already held: consumed, no extra effect
-	if p.stored_boosts.size() >= MAX_STORED_BOOSTS:
+	if p.stored_boosts.size() >= PickupKinds.MAX_STORED:
 		if show_feedback:
 			_pu_feed("Slots full — power-up lost")
 		return # slots full: consumed, no effect
@@ -151,7 +146,7 @@ func apply_powerup(kind: int, show_feedback: bool = true) -> void:
 func sync_powerup_pickup(kind: int, stored: Array) -> void:
 	if p.multiplayer.get_remote_sender_id() != 1 or not p.is_local_player():
 		return
-	if kind not in [8, 9, 10, 11, 12, 13] or stored.size() > MAX_STORED_BOOSTS:
+	if kind not in [8, 9, 10, 11, 12, 13] or stored.size() > PickupKinds.MAX_STORED:
 		return
 	var validated: Array[int] = []
 	for value in stored:
@@ -159,10 +154,10 @@ func sync_powerup_pickup(kind: int, stored: Array) -> void:
 			return
 		validated.append(value)
 	var was_held: bool = p.stored_boosts.has(kind)
-	var had_room: bool = p.stored_boosts.size() < MAX_STORED_BOOSTS
+	var had_room: bool = p.stored_boosts.size() < PickupKinds.MAX_STORED
 	p.stored_boosts = validated
 	if was_held:
-		_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
+		_pu_feed("Already carrying %s" % PickupKinds.kind_name(kind))
 	elif not had_room and not validated.has(kind):
 		_pu_feed("Slots full — power-up lost")
 	p._play_sound("pickup")
@@ -184,9 +179,12 @@ func _pu_feed(text: String) -> void:
 # wins - the tap does nothing and the power-up stays in its slot).
 # Instant kinds (11 wind, 12 thunder) fire at once and work even
 # while a timed boost is active or the flag is carried.
-# QA-135 (v3.13): Wind (11) / Thunder (12) need a live enemy on
-# the SAME PLATFORM at the SAME HEIGHT — no target, no fire, and
-# the power-up STAYS in its slot (never wasted on thin air).
+# QA-135 (v3.13): Thunder (12) needs a live enemy on the SAME
+# PLATFORM at the SAME HEIGHT — no target, no fire, and the
+# power-up STAYS in its slot (never wasted on thin air). Wind (11)
+# used to have the same rule, but it made most taps do nothing —
+# since 2026-12-05 Wind Blast is a tornado projectile that always
+# fires in the facing direction, no target needed.
 func activate_slot(idx: int) -> bool:
 	# Slot input can arrive during the death/respawn transition.
 	# Never consume a stored boost unless its owner is alive in the match.
@@ -218,7 +216,7 @@ func _try_activate_slot(idx: int, expected_kind: int) -> Array:
 	if idx < 0 or idx >= p.stored_boosts.size() or int(p.stored_boosts[idx]) != expected_kind:
 		return [false, "Power-up slot changed"]
 	var kind := expected_kind
-	if kind in TIMED_BOOST_KINDS:
+	if kind in PickupKinds.TIMED_KINDS:
 		if p.active_boost_kind != 0:
 			return [false, "Boost already active"]
 		if p.carrying_flag != 0:
@@ -226,7 +224,16 @@ func _try_activate_slot(idx: int, expected_kind: int) -> Array:
 		p.stored_boosts.remove_at(idx)
 		_activate_boost(kind)
 		return [true, ""]
-	if kind == 11 or kind == 12:
+	if kind == 11:
+		# Wind Blast is a tornado projectile — it always fires in
+		# the facing direction, no enemy needed (see
+		# PowerupEffects._shoot_wind_tornado).
+		p.stored_boosts.remove_at(idx)
+		if _apply_instant(kind, null):
+			return [true, ""]
+		p.stored_boosts.insert(idx, kind)
+		return [false, "Could not fire Wind Blast"]
+	if kind == 12:
 		var game0 = p.get_game_node()
 		var tgt: Node2D = null
 		if game0 != null and game0.has_method("_sf_find_powerup_target"):
@@ -287,7 +294,7 @@ func powerup_activation_result(accepted: bool, kind: int, reason: String, state:
 		if not state.has(key):
 			return
 	var boosts_value = state.get("sb")
-	if typeof(boosts_value) != TYPE_ARRAY or boosts_value.size() > MAX_STORED_BOOSTS:
+	if typeof(boosts_value) != TYPE_ARRAY or boosts_value.size() > PickupKinds.MAX_STORED:
 		return
 	var boosts: Array[int] = []
 	for value in boosts_value:
@@ -311,7 +318,7 @@ func powerup_activation_result(accepted: bool, kind: int, reason: String, state:
 	for timer in [shield, speed, jetpack, invisibility, fuel]:
 		if not is_finite(timer) or timer < 0.0:
 			return
-	if shield > SHIELD_DURATION or speed > SPEED_DURATION or jetpack > JETPACK_BOOST_DURATION or invisibility > INVISIBILITY_DURATION or fuel > p.FUEL_MAX:
+	if shield > PickupKinds.DURATIONS[8] or speed > PickupKinds.DURATIONS[9] or jetpack > PickupKinds.DURATIONS[10] or invisibility > PickupKinds.DURATIONS[13] or fuel > p.FUEL_MAX:
 		return
 	if accepted and kind not in [8, 9, 10, 11, 12, 13]:
 		return
@@ -335,7 +342,9 @@ func powerup_activation_result(accepted: bool, kind: int, reason: String, state:
 			11:
 				p._fx_flash_kind = 11
 				p._fx_flash_timer = 0.8
-				p._play_sound("wind")
+				# No wind sound here — spawn_wind_tornado plays it
+				# once per peer (playing it here too made the
+				# activator hear it twice).
 				_pu_feed("Wind Blast!")
 			12:
 				p._fx_flash_kind = 12
@@ -359,53 +368,25 @@ func powerup_activation_result(accepted: bool, kind: int, reason: String, state:
 # platform in the meantime, the slot is REFUNDED (see below) — the
 # power-up must never be lost with no effect.
 func _apply_instant(kind: int, target: Node2D = null) -> bool:
-	match kind:
-		11:
-			p._fx_flash_kind = 11
-			p._fx_flash_timer = 0.8
-			p._play_sound("wind")
-			_pu_feed("Wind Blast!")
-			if p.multiplayer.is_server():
-				if _do_wind_blast(target):
-					return true
-				return false
-			elif target != null:
-				p.rpc_id(1, "request_wind_blast", int(target.peer_id))
-				return true
-			return false
-		12:
-			p._fx_flash_kind = 12
-			p._fx_flash_timer = 0.8
-			# Sound plays inside show_thunder_strike_fx (once per
-			# peer, via the host RPC) — not here, or the activator
-			# would hear the crack twice.
-			_pu_feed("Thunder Strike!")
-			if p.multiplayer.is_server():
-				if _do_thunder_strike(target):
-					return true
-				return false
-			elif target != null:
-				p.rpc_id(1, "request_thunder_strike", int(target.peer_id))
-				return true
-			return false
-	return false
+	# Delegate — the instant wind/thunder execution lives in
+	# PowerupEffects. Kept on this module because player.gd
+	# delegates to it (and _try_activate_slot calls it).
+	return effects.apply_instant(kind, target)
 
 
-# QA-143: spawn the world pickup for a gun dropped when its slot
-# was taken by a new pickup (reference removePrimaryWeapon 0x8eade4 -
-# the dropped weapon becomes a world pickup, thrown forward along
-# the fire angle). Host-only: only the server spawns pickups.
-# Dropped pickups get a short pickup grace period, preventing an
-# immediate weapon swap after collecting a new gun.
-# spot_idx -1: a dropped pickup never restarts a spot timer
-# (pickup.gd only calls on_pickup_gone for spot_index >= 0) and
-# despawns after its 20 s life like any weapon pickup.
 func _drop_weapon_pickup(drop_kind: int) -> void:
 	var drop_pos: Vector2 = p.global_position - Vector2(cos(p.aim_angle), sin(p.aim_angle)) * 110.0
 	if p.multiplayer.is_server():
 		var game = p.get_game_node()
 		if game != null:
-			game.game_pickups.spawn_dropped_pickup(drop_pos, drop_kind)
+			# Deferred: this runs from the pickup's body_entered
+			# signal (physics flush), and spawn_dropped_pickup adds
+			# the new pickup node — setting its collision state
+			# during the flush logs "Function blocked during in/out
+			# signal" / "Can't change this state while flushing
+			# queries" errors. One idle frame later is identical
+			# for the player (the 0.8 s drop grace still applies).
+			game.game_pickups.spawn_dropped_pickup.call_deferred(drop_pos, drop_kind, p.global_position)
 	else:
 		p.rpc_id(1, "request_weapon_drop", drop_kind, drop_pos)
 
@@ -426,158 +407,49 @@ func request_weapon_drop(kind: int, pos: Vector2) -> void:
 	var game = p.get_game_node()
 	if game == null:
 		return
-	game.game_pickups.spawn_dropped_pickup(pos, kind)
+	game.game_pickups.spawn_dropped_pickup(pos, kind, p.global_position)
 
 
-func request_wind_blast(target_peer: int) -> void:
-	# Only the host runs it, and only for the player that asked
-	# (the sender must be this node's owner). The target the tap
-	# picked is re-validated on the host (same platform + height)
-	# before anything happens. QA-143 (v4.0): if the re-validation
-	# fails, the power-up is REFUNDED to the activator — the tap
-	# already consumed their slot, and losing it to a target that
-	# moved in the last few ms is a silent loss.
-	if not p.multiplayer.is_server():
-		return
-	var sender = p.multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != p.get_multiplayer_authority():
-		return
-	var game = p.get_game_node()
-	if game == null:
-		return
-	var target: Node2D = game.players_node.get_node_or_null(str(target_peer))
-	if _do_wind_blast(target):
-		return
-	var activator: Node2D = game.players_node.get_node_or_null(str(sender))
-	if activator != null and activator.alive:
-		activator.rpc_id(sender, "give_pickup", 11)
+func request_wind_blast() -> void:
+	# Delegate — host-side wind execution lives in PowerupEffects.
+	# Kept here because player.gd delegates to it.
+	effects.request_wind_blast()
 
 
 func request_thunder_strike(target_peer: int) -> void:
-	if not p.multiplayer.is_server():
-		return
-	var sender = p.multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != p.get_multiplayer_authority():
-		return
-	var game = p.get_game_node()
-	if game == null:
-		return
-	var target: Node2D = game.players_node.get_node_or_null(str(target_peer))
-	if _do_thunder_strike(target):
-		return
-	var activator: Node2D = game.players_node.get_node_or_null(str(sender))
-	if activator != null and activator.alive:
-		activator.rpc_id(sender, "give_pickup", 12)
-
-
-# Host only: the Wind Blast tornado. The target (same platform +
-# same height as the activator, picked at tap time and re-validated
-# here) gets a tornado at their feet, is swept into it (pulled to
-# the centre for 0.7 s), then thrown DOWN off the platform. No
-# damage; a shield does not stop the push (movement, not damage).
-# The throw goes toward the NEAREST edge of the shared platform
-# (a downward velocity alone cannot leave a solid platform — the
-# floor blocks it), so the victim clears the edge and falls below.
-# The sweep itself runs on the victim's owning peer (see
-# apply_wind_sweep) so it works for remote victims too; a test bot
-# (fake peer, no live connection) is driven on the host copy.
-# Returns true when the blast fired, false when the target failed
-# re-validation (the caller refunds the slot — QA-143).
-func _do_wind_blast(target: Node2D) -> bool:
-	var game = p.get_game_node()
-	if game == null or target == null or not is_instance_valid(target):
-		return false
-	if game.has_method("_sf_validate_powerup_target") and not game._sf_validate_powerup_target(p, target, 11):
-		return false
-	var centre := target.global_position
-	if game.has_method("show_wind_tornado_fx"):
-		game.rpc("show_wind_tornado_fx", centre)
-	var side := 1.0
-	# QA-143: nearest edge of the surface the TARGET stands on
-	# (merged run / mover rect) — the old raw-rect centre could sit
-	# far from the victim on a seamed floor and throw the wrong way.
-	var srect: Rect2 = Rect2()
-	if game.has_method("_sf_surface_rect_under"):
-		srect = game._sf_surface_rect_under(target.global_position)
-	if srect != Rect2():
-		side = -1.0 if target.global_position.x < srect.get_center().x else 1.0
-	elif game.has_method("_sf_platform_under"):
-		var plat_idx: int = int(game._sf_platform_under(p.global_position))
-		if plat_idx >= 0:
-			var rect: Rect2 = game.MAPS[game.map_id]["platforms"][plat_idx]
-			side = -1.0 if target.global_position.x < rect.get_center().x else 1.0
-	var throw_vec = Vector2(side * WIND_THROW_SIDE, WIND_THROW_DOWN)
-	var auth := int(target.get_multiplayer_authority())
-	if auth == p.multiplayer.get_unique_id() or not p.multiplayer.get_peers().has(auth):
-		target.apply_wind_sweep(centre, throw_vec)
-	else:
-		target.rpc_id(auth, "apply_wind_sweep", centre, throw_vec)
-	return true
+	# Delegate — host-side thunder re-validation + execution live
+	# in PowerupEffects. Kept here because player.gd delegates to it.
+	effects.request_thunder_strike(target_peer)
 
 
 func apply_wind_sweep(centre: Vector2, throw_vec: Vector2) -> void:
-	# Host-triggered tornado sweep (see _do_wind_blast). Only the
-	# host (id 1, or 0 in a local sim) may start it. The victim's
-	# own physics pulls them into the funnel for WIND_SWEEP_TIME,
-	# then throws them down (see _apply_movement).
-	var sender = p.multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != 1:
-		return
-	if not p.alive:
-		return
-	p._wind_sweep_timer = WIND_SWEEP_TIME
-	p._wind_sweep_center = centre
-	p._wind_throw = throw_vec
+	# Delegate — the sweep application lives in PowerupEffects.
+	# Kept here because player.gd delegates to it.
+	effects.apply_wind_sweep(centre, throw_vec)
 
 
-# Host only: Thunder Strike halves the target's CURRENT health
-# (QA-135: was flat 40 damage) — a single target, no area damage.
-# The target is the enemy on the activator's platform at the same
-# height (picked at tap time, re-validated here). Shield absorbs
-# the strike (take_hit -> _apply_damage zeroes it); the bolt
-# visual is drawn by the game (show_thunder_strike_fx).
-# Returns true when the strike fired, false when the target failed
-# re-validation (the caller refunds the slot — QA-143).
 func _do_thunder_strike(target: Node2D) -> bool:
-	var game = p.get_game_node()
-	if game == null or target == null or not is_instance_valid(target):
-		return false
-	if game.has_method("_sf_validate_powerup_target") and not game._sf_validate_powerup_target(p, target, 12):
-		return false
-	if game.has_method("show_thunder_strike_fx"):
-		game.rpc("show_thunder_strike_fx", target.global_position)
-	var dmg := maxi(1, int(ceil(float(target.health) * 0.5)))
-	var dir: Vector2 = (target.global_position - p.global_position).normalized()
-	# Bullet routing (bullet.gd): direct when the victim is
-	# locally owned, RPC to the owning peer otherwise — and a
-	# test bot (fake peer, no live connection) is driven on the
-	# host copy, or the strike never lands in the sim.
-	var auth := int(target.get_multiplayer_authority())
-	if auth == p.multiplayer.get_unique_id() or not p.multiplayer.get_peers().has(auth):
-		target.take_hit(dmg, p.peer_id, dir, 250.0, game.next_damage_event_id())
-	else:
-		target.rpc_id(auth, "take_hit", dmg, p.peer_id, dir, 250.0, game.next_damage_event_id()) # was 150 — too weak to feel impactful
-	return true
+	# Delegate — the strike execution lives in PowerupEffects.
+	# Kept here because player.gd delegates to it.
+	return effects._do_thunder_strike(target)
 
 
-# Start a timed boost now: set its timer (and refill the fuel for
-# the jetpack boost) and mark it active.
 func _activate_boost(kind: int) -> void:
 	p.active_boost_kind = kind
 	match kind:
 		8:
-			p.shield_timer = SHIELD_DURATION
+			p.shield_timer = PickupKinds.DURATIONS[8]
 			p._play_sound("shield")
 		9:
-			p.speed_timer = SPEED_DURATION
+			p.speed_timer = PickupKinds.DURATIONS[9]
 			p._play_sound("speed")
 		10:
-			p.jetpack_boost_timer = JETPACK_BOOST_DURATION
+			p.jetpack_boost_timer = PickupKinds.DURATIONS[10]
 			p.fuel = p.FUEL_MAX
 			p._jetpack_empty_locked = false
 			p._play_sound("jetpack_boost")
 		13:
-			p.invisibility_timer = INVISIBILITY_DURATION
+			p.invisibility_timer = PickupKinds.DURATIONS[13]
 			p._play_sound("invis")
 
 

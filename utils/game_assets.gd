@@ -75,7 +75,7 @@ const TRAP_TEX_FIRE_VENT: Array[Texture2D] = [
 	preload("res://assets/user_assets_v3/trap_new_r4_c7.png"),
 	preload("res://assets/user_assets_v3/trap_new_r4_c8.png"),
 ]
-const FX_TEX_THUNDER: Texture2D = preload("res://assets/user_assets_v3/thunder_strike.png")
+const FX_TEX_THUNDER: Texture2D = preload("res://assets/powerups_effects/thunder_bolt.png")
 # QA-145 (v4.1): fire-trap / blast frames cut from the user's fire
 # effects sheet (black -> transparent, bottom-aligned canvases).
 # flame_jet is a GROWTH sequence (f0 small -> f7 tallest) — cycle it
@@ -122,14 +122,12 @@ const SF_TEX_SLOT: Array[Texture2D] = [
 	preload("res://assets/skyfall/SKYFALL_assets/ui/powerup_slot_2.png"),
 	preload("res://assets/skyfall/SKYFALL_assets/ui/powerup_slot_3.png"),
 ]
-const SF_TEX_PU64 := {
-	8: preload("res://assets/powerups_new/01_shield_powerup.png"),
-	9: preload("res://assets/powerups_new/02_speed_boost_powerup.png"),
-	10: preload("res://assets/skyfall/SKYFALL_assets/powerups/powerup_6_jetpack_boost_64.png"),
-	11: preload("res://assets/powerups_new/05_wind_blast_powerup.png"),
-	12: preload("res://assets/user_assets_v3/thunder_strike.png"),
-	13: preload("res://assets/powerups_new/07_invisibility_powerup.png"),
-}
+# QA-119: Power-up pictures (kind -> picture). Alias of
+# PickupKinds.SKYFALL_TEX — the same 6 textures used to be
+# preloaded here a second time; one source owns them now.
+# (Shield kind 8 and Thunder kind 12 need separate effect
+# pictures — those live in player_visuals.gd, not here.)
+const SF_TEX_PU64 := PickupKinds.SKYFALL_TEX
 const DECOR_CRATE: Texture2D = preload("res://assets/tiles/crate.png")
 const DECOR_BARRELS: Texture2D = preload("res://assets/tiles/barrels.png")
 const DECOR_SANDBAGS: Texture2D = preload("res://assets/tiles/sandbags.png")
