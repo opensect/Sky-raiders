@@ -191,7 +191,7 @@ func _sf_free_rock_marker(r: Dictionary) -> void:
 
 
 func sf_rock_remote(x: float) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if not is_finite(x) or absf(x) > 50000.0:
@@ -386,7 +386,7 @@ func _sf_update_mines(delta: float) -> void:
 
 
 func sf_mine_trigger_remote(idx: int) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	# Host saw a player step on mine idx — every peer starts the
@@ -429,7 +429,7 @@ func _sf_break_barricade(b: Dictionary) -> void:
 
 
 func sf_barricade_remote(idx: int, alive: bool) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if idx < 0 or idx >= g._sf_barricades.size():
@@ -452,4 +452,3 @@ func _sf_damage_player(child: Node, amount: int) -> void:	# Host-authoritative d
 		child.take_damage(amount, 0)
 	elif g.multiplayer.get_peers().has(child.get_multiplayer_authority()):
 		child.rpc_id(child.get_multiplayer_authority(), "take_damage", amount, 0)
-

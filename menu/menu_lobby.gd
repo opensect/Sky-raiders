@@ -698,4 +698,3 @@ func _on_create_mode_pressed(i: int) -> void:
 		return
 	GameData.game_mode = i
 	_refresh_create_mode_buttons()
-

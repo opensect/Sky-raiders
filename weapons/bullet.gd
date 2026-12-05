@@ -248,6 +248,14 @@ func _sweep_hit(from: Vector2, to: Vector2) -> Dictionary:
 	var space := get_world_2d().direct_space_state
 	var query := PhysicsRayQueryParameters2D.create(from, to, 3)
 	query.hit_from_inside = true
+	# Exclude the rocket owner's body so the projectile never
+	# self-hits when it spawns near the shooter's capsule.
+	if kind == 4 and owner_id != 0:
+		var owner_node = get_tree().get_first_node_in_group("game")
+		if owner_node != null:
+			var pnode = owner_node.players_node.get_node_or_null(str(owner_id))
+			if pnode != null:
+				query.exclude = [pnode.get_rid()]
 	var hit: Dictionary = space.intersect_ray(query)
 	if not hit.is_empty():
 		return hit

@@ -101,7 +101,7 @@ func _update_pickup_spawn(delta: float) -> void:
 
 
 func spawn_pickup_remote(pos: Vector2, pname: String, kind: int, spot_idx: int = -1) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if not is_finite(pos.x) or not is_finite(pos.y) or pos.length() > 50000.0:

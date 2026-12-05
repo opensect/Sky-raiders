@@ -188,7 +188,7 @@ func _update_skyfall_hud() -> void:
 	var stored: Array = lp.get("stored_boosts")
 	var ab0 := int(lp.get("active_boost_kind"))
 	var carrying := int(lp.get("carrying_flag")) != 0
-	var activation_pending := lp.player_powerups._activation_pending
+	var activation_pending: bool = lp.player_powerups._activation_pending
 	for i in g._sf_slot_buttons.size():
 		var btn: Button = g._sf_slot_buttons[i]
 		if i < stored.size():

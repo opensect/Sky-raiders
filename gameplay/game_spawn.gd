@@ -268,7 +268,7 @@ func _player_list_data() -> Array:
 
 
 func spawn_player_remote(data: Dictionary) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if data.size() > 8:
@@ -292,7 +292,7 @@ func spawn_player_remote(data: Dictionary) -> void:
 
 
 func despawn_player_remote(pid: int) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if pid <= 0:
@@ -310,13 +310,13 @@ func request_player_list() -> void:
 	# player list; the server answers with every spawned player.
 	if not g.multiplayer.is_server():
 		return
-	var sender = g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender > 0:
 		g.rpc_id(sender, "player_list_remote", _player_list_data())
 
 
 func player_list_remote(players: Array) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if players.size() > g.max_players:
@@ -352,7 +352,7 @@ func request_spawn(pid: int, pname: String, color_idx: int, version: String = ""
 		return
 	# Validate: the sender must be the peer it claims to be, the room
 	# must not be full, and the spawn index must be in range.
-	var sender = g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	print("SPAWN REQ: from sender=", sender, " claiming pid=", pid, " version='", version, "' players=", g.players_node.get_child_count(), "/", g.max_players)
 	if sender != 0 and sender != pid:
 		print("SPAWN REQ: REJECTED sender != pid")

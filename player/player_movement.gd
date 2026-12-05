@@ -474,6 +474,12 @@ func _apply_movement(delta: float) -> void:
 	p._fall_speed = p.velocity.y
 	p._was_on_floor = on_floor
 	p.move_and_slide()
+	if p.is_on_floor() and not on_floor:
+		# Landing: bleed off excess horizontal velocity so the player
+		# doesn't slide after touching down. Only when no move input
+		# is held — running landings keep their momentum.
+		if absf(p._move_axis) < 0.1:
+			p.velocity.x *= 0.15
 	if p.is_on_floor():
 		p._jump_cut_armed = false
 	if p.is_on_floor() and not p._was_on_floor and p._fall_speed > 550.0:

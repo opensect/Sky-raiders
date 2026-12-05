@@ -351,7 +351,7 @@ func throw_grenade() -> void:
 
 
 func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: int, owner_id: int, shot_no: int, bvel: Vector2 = Vector2.INF) -> void:
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	var game = p.get_game_node()
 	if game == null:
 		return
@@ -382,7 +382,7 @@ func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: i
 		speed = float(authoritative_weapon["speed"])
 		damage = int(authoritative_weapon["damage"])
 		owner_id = p.peer_id
-		var muzzle_offset := p._muzzle_origin() + dir * p.player_visuals.muzzle_distance(kind)
+		var muzzle_offset: Vector2 = p._muzzle_origin() + dir * p.player_visuals.muzzle_distance(kind)
 		pos = p.global_position + muzzle_offset
 		bvel = dir * speed
 		if not bool(authoritative_weapon["explosive"]):
@@ -419,7 +419,7 @@ func spawn_grenade(pos: Vector2, dir: Vector2, owner_id: int, thrower_vel: Vecto
 	var node = p.get_game_node()
 	if node == null:
 		return
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	if not p.multiplayer.is_server() and sender != 0 and sender != 1:
 		return
 	if p.multiplayer.is_server() and sender > 0:
