@@ -351,6 +351,24 @@ func _build_settings() -> void:
 	box.add_child(m._sfx_check)
 	box.add_child(m.menu_ui._section_label("Controls"))
 	box.add_child(_slider_row("Control sensitivity", GameData.sensitivity, _on_sensitivity_changed, 0.5, 2.0))
+	# Controller layout presets (Default / Left-handed / Compact) —
+	# moves the sticks and the grenade / switch / reload / ping
+	# buttons. Saved like the other controls settings and applied
+	# when the next match builds its HUD.
+	var layout_row := HBoxContainer.new()
+	layout_row.add_theme_constant_override("separation", 10)
+	var layout_lbl := Label.new()
+	layout_lbl.text = "Controller layout"
+	layout_lbl.custom_minimum_size = Vector2(190, 0)
+	layout_row.add_child(layout_lbl)
+	m._layout_option = OptionButton.new()
+	for i in GameData.LAYOUT_NAMES.size():
+		m._layout_option.add_item(GameData.LAYOUT_NAMES[i], i)
+	m._layout_option.selected = GameData.normalize_controller_layout(GameData.controller_layout)
+	m._layout_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m._layout_option.item_selected.connect(_on_layout_changed)
+	layout_row.add_child(m._layout_option)
+	box.add_child(layout_row)
 	# v3.2: the FIRE button is gone — the right stick aims AND fires
 	# (CONTROLS_CHANGE.md). No size/side setting remains.
 	var controls_note := Label.new()
@@ -447,6 +465,11 @@ func _on_music_changed(v: float) -> void:
 
 func _on_sensitivity_changed(v: float) -> void:
 	GameData.sensitivity = v
+	GameData.save_settings()
+
+
+func _on_layout_changed(idx: int) -> void:
+	GameData.controller_layout = GameData.normalize_controller_layout(idx)
 	GameData.save_settings()
 
 

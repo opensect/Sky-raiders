@@ -63,6 +63,16 @@ func _apply_aim_and_fire(delta: float) -> void:
 			# Reserve transfer (GAP-39): move ammo from reserve to mag.
 			p.mag_ammo += p._reload_transfer
 			p._reload_transfer = 0
+			# The host's own reload must refresh the server magazine
+			# ledger. The mirror only refills on an observed reload
+			# transition, and the local player's reload is never
+			# observed (only remote players' snapshots are), so
+			# without this the mirror stays drained after a reload
+			# and the first shot after it is rejected as empty.
+			# Same call respawn / pickup already use for this.
+			var game_reload = p.get_game_node()
+			if game_reload != null and game_reload.shooting_sync != null:
+				game_reload.shooting_sync.set_authoritative_magazine(p.peer_id, p.weapon, p.mag_ammo)
 		# A flick during reload does nothing - discard the edge so it
 		# cannot fire a shot the moment the reload finishes.
 		var game_r = p.get_game_node()
@@ -351,7 +361,7 @@ func throw_grenade() -> void:
 
 
 func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: int, owner_id: int, shot_no: int, bvel: Vector2 = Vector2.INF) -> void:
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	var game = p.get_game_node()
 	if game == null:
 		return
@@ -373,16 +383,32 @@ func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: i
 			return
 		var authoritative_weapon: Dictionary = p.WEAPONS[kind]
 		var rep_mag := clampi(p.mag_ammo, 0, int(authoritative_weapon.get("mag", 0)))
-		if not game.shooting_sync.validate_shot(sender, kind, rep_mag, shot_no):
+		# Host's own shot (sender == this peer): _fire() already spent
+		# one round from the local mag before this RPC ran, so the
+		# ledger must be told the PRE-shot mag (rep_mag + 1). Reporting
+		# the already-spent mag made the ledger count the shot twice
+		# (local -1 and ledger -1) and the local mag was then
+		# overwritten with the doubly-spent value — every host shot
+		# cost 2 ammo, and the drained ledger rejected later shots
+		# (the rocket fired one round per reload and every other
+		# pull produced no rocket at all). The local mag is already
+		# correct for a local shot, so it is not overwritten from the
+		# ledger. Remote senders are unchanged: their server-side copy
+		# never spent the round locally, so the ledger's -1 is its
+		# only decrement and the copy's mag is set from the ledger.
+		var local_shot: bool = sender == p.multiplayer.get_unique_id()
+		var reported_mag: int = mini(rep_mag + 1, int(authoritative_weapon.get("mag", 0))) if local_shot else rep_mag
+		if not game.shooting_sync.validate_shot(sender, kind, reported_mag, shot_no):
 			return
-		p.mag_ammo = game.shooting_sync.magazine_remaining(sender, kind)
-		p._mag_memory[kind] = p.mag_ammo
+		if not local_shot:
+			p.mag_ammo = game.shooting_sync.magazine_remaining(sender, kind)
+			p._mag_memory[kind] = p.mag_ammo
 		# Weapon properties and ownership come from the server's table/player.
 		dir = dir.normalized()
 		speed = float(authoritative_weapon["speed"])
 		damage = int(authoritative_weapon["damage"])
 		owner_id = p.peer_id
-		var muzzle_offset := p._muzzle_origin() + dir * p.player_visuals.muzzle_distance(kind)
+		var muzzle_offset: Vector2 = p._muzzle_origin() + dir * p.player_visuals.muzzle_distance(kind)
 		pos = p.global_position + muzzle_offset
 		bvel = dir * speed
 		if not bool(authoritative_weapon["explosive"]):
@@ -419,7 +445,7 @@ func spawn_grenade(pos: Vector2, dir: Vector2, owner_id: int, thrower_vel: Vecto
 	var node = p.get_game_node()
 	if node == null:
 		return
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	if not p.multiplayer.is_server() and sender != 0 and sender != 1:
 		return
 	if p.multiplayer.is_server() and sender > 0:

@@ -268,7 +268,7 @@ func _player_list_data() -> Array:
 
 
 func spawn_player_remote(data: Dictionary) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if data.size() > 8:
@@ -292,7 +292,7 @@ func spawn_player_remote(data: Dictionary) -> void:
 
 
 func despawn_player_remote(pid: int) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if pid <= 0:
@@ -316,7 +316,7 @@ func request_player_list() -> void:
 
 
 func player_list_remote(players: Array) -> void:
-	var sender := g.multiplayer.get_remote_sender_id()
+	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
 	if players.size() > g.max_players:

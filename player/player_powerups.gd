@@ -158,8 +158,8 @@ func sync_powerup_pickup(kind: int, stored: Array) -> void:
 		if typeof(value) != TYPE_INT or value not in [8, 9, 10, 11, 12, 13] or validated.has(value):
 			return
 		validated.append(value)
-	var was_held := p.stored_boosts.has(kind)
-	var had_room := p.stored_boosts.size() < MAX_STORED_BOOSTS
+	var was_held: bool = p.stored_boosts.has(kind)
+	var had_room: bool = p.stored_boosts.size() < MAX_STORED_BOOSTS
 	p.stored_boosts = validated
 	if was_held:
 		_pu_feed("Already carrying %s" % PU_NAMES.get(kind, "power-up"))
@@ -244,7 +244,7 @@ func _try_activate_slot(idx: int, expected_kind: int) -> Array:
 func request_powerup_activation(idx: int, kind: int) -> void:
 	if not p.multiplayer.is_server():
 		return
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	if sender <= 1 or sender != p.get_multiplayer_authority():
 		return
 	var game = p.get_game_node()

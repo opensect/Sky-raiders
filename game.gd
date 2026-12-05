@@ -210,6 +210,7 @@ var net_test: NetTest # QA-140 (v3.15): net/flow/restart/jointest/perftest
 var replsim_test: ReplsimTest # QA-140 (v3.15): replication-sim test (cases 0-21)
 var physics_test: PhysicsTest # QA-140 (v3.15): physics acceptance test
 var features_test: FeaturesTest # QA-140 (v3.15): features acceptance test
+var layout_test: LayoutTest # controller-layout presets acceptance test
 var features_skyfall_test: FeaturesSkyfallTest # QA-140 (v3.15): Skyfall features (CTF, powerups, paths)
 var features_skyfall_traps: FeaturesSkyfallTraps # QA-140 (v3.15): Skyfall features (traps, hazards, events)
 var net_test_steps: NetTestSteps # QA-140 (v3.15): net test step list builder
@@ -539,6 +540,7 @@ func _ready() -> void:
 	replsim_test = ReplsimTest.new(self)
 	physics_test = PhysicsTest.new(self)
 	features_test = FeaturesTest.new(self)
+	layout_test = LayoutTest.new(self)
 	features_skyfall_test = FeaturesSkyfallTest.new(self)
 	features_skyfall_traps = FeaturesSkyfallTraps.new(self)
 	net_test_steps = NetTestSteps.new(self)
@@ -552,6 +554,7 @@ func _ready() -> void:
 	physics_test._physics_test = "--physics-test" in OS.get_cmdline_user_args()
 	net_test._perf_test = "--perf-test" in OS.get_cmdline_user_args()
 	features_test._features_test = "--features-test" in OS.get_cmdline_user_args()
+	layout_test._layout_test = "--layout-test" in OS.get_cmdline_user_args()
 	smoke_test._game_shots = "--game-shots" in OS.get_cmdline_user_args()
 	smoke_test._v37_shots = "--v37-shots" in OS.get_cmdline_user_args()
 	smoke_test._v38_shots = "--v38-shots" in OS.get_cmdline_user_args()
@@ -597,7 +600,7 @@ func _ready() -> void:
 	# Phase 4 — match countdown (3-2-1-FIGHT). Skipped in every
 	# scripted harness (they move/shoot from frame one) and in the
 	# features test, which drives the countdown itself in step 1.
-	var _is_test_mode := GameData.solo_practice or smoke_test._smoke_test or joystick_test._joystick_test or fire_test._fire_test or net_test._net_test or net_test._flow_test or scale_test._scale_test or scale_test._collision_test or physics_test._physics_test or net_test._perf_test or features_test._features_test or replsim_test._repl_sim_test or net_test._restart_test or smoke_test._v37_shots or smoke_test._v38_shots or smoke_test._glitch_shots or smoke_test._map_shots or smoke_test._land_shots or smoke_test._skyfall_shots or smoke_test._qa145_shots or workerS_shots._workerS_shots or workerT_shots._workerT_shots or workerV_shots._workerV_shots
+	var _is_test_mode := GameData.solo_practice or smoke_test._smoke_test or joystick_test._joystick_test or fire_test._fire_test or net_test._net_test or net_test._flow_test or scale_test._scale_test or scale_test._collision_test or physics_test._physics_test or net_test._perf_test or features_test._features_test or layout_test._layout_test or replsim_test._repl_sim_test or net_test._restart_test or smoke_test._v37_shots or smoke_test._v38_shots or smoke_test._glitch_shots or smoke_test._map_shots or smoke_test._land_shots or smoke_test._skyfall_shots or smoke_test._qa145_shots or workerS_shots._workerS_shots or workerT_shots._workerT_shots or workerV_shots._workerV_shots
 	if not _is_test_mode:
 		_countdown_active = true
 		_countdown_t = 3.0
@@ -998,6 +1001,10 @@ func _build_touch_controls() -> void:
 	hud_builder._build_touch_controls()
 
 
+func apply_controller_layout() -> void:
+	hud_builder.apply_controller_layout()
+
+
 func _notification(what: int) -> void:
 	# QA-016: a touch interrupted by the OS (app switch, notification
 	# shade, incoming call, gesture cancel) never delivers a release
@@ -1168,6 +1175,9 @@ func _process(delta: float) -> void:
 	elif features_test._features_test:
 		game_touch._update_touch_state()
 		features_test._update_featurestest(delta)
+	elif layout_test._layout_test:
+		game_touch._update_touch_state()
+		layout_test._update_layouttest(delta)
 	elif smoke_test._game_shots:
 		game_touch._update_touch_state()
 		smoke_test._update_gameshots(delta)

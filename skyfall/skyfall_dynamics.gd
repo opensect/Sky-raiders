@@ -227,7 +227,7 @@ func _sf_update_comeback(delta: float) -> void:
 	if trail != g._sf_comeback_team:
 		if trail >= 0:
 			g._ctf_feed("COMEBACK: %s is behind — summit elevator running + extra power-ups at their base!" % ("RED" if trail == 0 else "BLUE"), Color(1.0, 0.8, 0.2))
-	g._sf_comeback_pu_timer = 15.0 # was 5.0 — first bonus now arrives after 15 s, not instantly
+			g._sf_comeback_pu_timer = 15.0 # was 5.0 — first bonus now arrives after 15 s, not instantly
 		g._sf_comeback_team = trail
 	if not g.multiplayer.is_server() or g.match_over or trail < 0:
 		return

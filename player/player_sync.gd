@@ -120,7 +120,7 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 		return
 	# The host accepts owner input only; clients accept state only from
 	# the host. Sender 0 is reserved for direct local harness calls.
-	var sender := p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	if sender != 0:
 		if p.multiplayer.is_server():
 			if sender != p.peer_id:
@@ -370,8 +370,8 @@ func _accept_owner_input(snap: Dictionary, sender: int, packet_aim: float, now: 
 	var requested_weapon := int(snap.get("wpn", p.weapon))
 	if requested_weapon >= 0 and requested_weapon < p.WEAPONS.size() and requested_weapon in p.player_weapons.owned_weapons():
 		if requested_weapon != p.weapon:
-			var reloading_weapon := p.weapon
-			var was_reloading := p.reloading
+			var reloading_weapon: int = p.weapon
+			var was_reloading: bool = p.reloading
 			p._mag_memory[p.weapon] = p.mag_ammo
 			p.player_weapons._refund_reload()
 			p.weapon = requested_weapon

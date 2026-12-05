@@ -317,6 +317,14 @@ func _apply_movement(delta: float) -> void:
 	# drag lines are gone, so stopping, falling and sliding all
 	# share the one reference rate.
 	p.velocity *= exp(-drag * delta)
+	# Idle stop: with no move input on the ground, damp the HORIZONTAL
+	# velocity much harder so the player stops in ~10% of the old slide
+	# distance instead of gliding on for ~9 s. Vertical velocity is
+	# untouched (falling/jumping feel is unchanged), it does not run
+	# in the air, and ice keeps its own slippery drag (no extra
+	# damping there) so the ice mechanic still slides.
+	if on_floor and not on_ice and p._move_axis == 0.0:
+		p.velocity.x *= exp(-PhysicsConfig.IDLE_STOP_DRAG * delta)
 	# Clamp horizontal velocity to prevent map-edge tunnelling from
 	# extreme knockback or wind accumulation.
 	p.velocity.x = clampf(p.velocity.x, -800.0, 800.0)

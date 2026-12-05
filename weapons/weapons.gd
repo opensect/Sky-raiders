@@ -78,7 +78,11 @@ const TABLE := {
 	# life 0.7 (inferred reach ~1250 px). Blast radius stays 120
 	# (reference rocket blast radius not extracted); explosion DAMAGE
 	# uses the reference formula (see player_health.gd).
-	4: {"name": "Rocket Launcher", "damage": 100, "rate": 1.25, "mag": 3, "reload": 4.0, "speed": 1800.0, "spread": 0.0, "pellets": 1, "explosive": true, "sound": "rocket", "recoil": 260.0, "shake": 0.50, "auto": true, "life": 0.7, "gravity": 0.0, "knockback": 400.0, "recoil_k": 0.25, "flash": 2.0, "flash_t": 0.08, "falloff_min": 1.0},
+	# Semi-auto (auto false, like the pistol/shotgun/sniper): a
+	# rocket launcher fires one rocket per fresh flick. When it was
+	# auto, holding the aim stick re-fired it the moment each 4 s
+	# reload finished, with no new press.
+	4: {"name": "Rocket Launcher", "damage": 100, "rate": 1.25, "mag": 3, "reload": 4.0, "speed": 1800.0, "spread": 0.0, "pellets": 1, "explosive": true, "sound": "rocket", "recoil": 260.0, "shake": 0.50, "auto": false, "life": 0.7, "gravity": 0.0, "knockback": 400.0, "recoil_k": 0.25, "flash": 2.0, "flash_t": 0.08, "falloff_min": 1.0},
 	# QA-141: D.EAGLE — damage 8, rate 0.25, mag 15, reload 1.25,
 	# speed 1300, spread 0.035 rad (±2°), life 0.38 (500/1300).
 	5: {"name": "Pistol", "damage": 12, "rate": 0.25, "mag": 15, "reload": 1.25, "speed": 1300.0, "spread": 0.035, "pellets": 1, "explosive": false, "sound": "pistol", "recoil": 20.0, "shake": 0.05, "auto": false, "life": 0.38, "gravity": 0.0, "knockback": 40.0, "recoil_k": 0.03, "flash": 1.0, "flash_t": 0.05, "falloff_min": 0.65},

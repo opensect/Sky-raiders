@@ -97,6 +97,7 @@ var _music_check: CheckButton
 var _sfx_check: CheckButton
 var _fps_check: CheckButton
 var _invert_check: CheckButton
+var _layout_option: OptionButton
 # Phase 4 — map vote (lobby): candidates on the ballot + vote counts.
 var _vote_candidates: Array = []
 var _vote_buttons: Array = []
