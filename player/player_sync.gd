@@ -415,7 +415,7 @@ func _consume_server_snapshot_token() -> bool:
 func apply_authoritative_correction(auth_pos: Vector2, auth_vel: Vector2, corr_seq: int) -> void:
 	if not p.is_local_player():
 		return
-	var sender = p.multiplayer.get_remote_sender_id()
+	var sender: int = p.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return # only the host may correct a client (0 = direct local call in tests)
 	if corr_seq <= p._last_corr_seq:
@@ -539,4 +539,3 @@ func _interp_position(now: float) -> Vector2:
 			var f := 0.5 if span <= 0.0 else clampf((render_t - float(a["t"])) / span, 0.0, 1.0)
 			return (a["p"] as Vector2).lerp(b["p"], f)
 	return last["p"]
-

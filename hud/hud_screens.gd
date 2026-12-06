@@ -285,17 +285,29 @@ func _build_error_panel() -> void:
 	row.add_child(back_btn)
 
 
+func _weapon_cell(txt: String, w: float, align: HorizontalAlignment, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.custom_minimum_size = Vector2(w, 0)
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.clip_text = true
+	return l
+
+
 func _build_weapon_panel() -> void:
 	g._weapon_panel = PanelContainer.new()
 	g._weapon_panel.theme = GoUi.theme()
-	g._weapon_panel.custom_minimum_size = Vector2(520, 0)
+	g._weapon_panel.custom_minimum_size = Vector2(580, 0)
 	g._weapon_panel.add_theme_stylebox_override("panel", g.hud_builder._panel_style())
 	g._weapon_panel.visible = false
 	g._weapon_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	g.hud_builder._dialog_wrap().add_child(g._weapon_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	g._weapon_panel.add_child(box)
+	# Title
 	var title := Label.new()
 	title.text = "WEAPONS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -303,28 +315,62 @@ func _build_weapon_panel() -> void:
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", g.UI_FONT)
 	box.add_child(title)
-	var hint := Label.new()
-	hint.text = "Damage is per hit. Rate is shots per second. Pick up weapons on the map — the pistol is your starting sidearm."
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
-	box.add_child(hint)
+	var div := ColorRect.new()
+	div.color = Color(0.0, 0.898, 1.0, 0.25)
+	div.custom_minimum_size = Vector2(0, 1)
+	div.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(div)
+	# Column header row
+	var muted := Color(0.55, 0.62, 0.72)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	header.add_child(_weapon_cell("WEAPON",   148, HORIZONTAL_ALIGNMENT_LEFT,   17, muted))
+	header.add_child(_weapon_cell("DMG",       52, HORIZONTAL_ALIGNMENT_CENTER, 17, muted))
+	header.add_child(_weapon_cell("RATE/s",    60, HORIZONTAL_ALIGNMENT_CENTER, 17, muted))
+	header.add_child(_weapon_cell("MAG",       48, HORIZONTAL_ALIGNMENT_CENTER, 17, muted))
+	header.add_child(_weapon_cell("RELOAD",    64, HORIZONTAL_ALIGNMENT_CENTER, 17, muted))
+	header.add_child(_weapon_cell("TYPE",       0, HORIZONTAL_ALIGNMENT_LEFT,   17, muted))
+	(header.get_child(5) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(header)
+	var hdiv := ColorRect.new()
+	hdiv.color = Color(0.24, 0.56, 0.71, 0.4)
+	hdiv.custom_minimum_size = Vector2(0, 1)
+	hdiv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(hdiv)
+	# One row per weapon
 	g._weapon_list = VBoxContainer.new()
-	g._weapon_list.add_theme_constant_override("separation", 4)
+	g._weapon_list.add_theme_constant_override("separation", 2)
 	box.add_child(g._weapon_list)
 	for id in WeaponData.TABLE.keys():
 		var w: Dictionary = WeaponData.TABLE[id]
 		var rate: float = 1.0 / float(w["rate"]) if float(w["rate"]) > 0.0 else 0.0
-		var lbl := Label.new()
-		lbl.text = "%s — DMG %d  •  %.1f/s  •  Mag %d  •  Reload %.1fs%s%s" % [
-			String(w["name"]), int(w["damage"]), rate, int(w["mag"]),
-			float(w["reload"]),
-			"  •  Auto" if bool(w["auto"]) else "  •  Tap to fire",
-			"  •  Explosive" if bool(w["explosive"]) else "",
-		]
-		lbl.add_theme_font_size_override("font_size", 20)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		g._weapon_list.add_child(lbl)
+		var type_txt: String = "Auto" if bool(w["auto"]) else "Semi"
+		if bool(w["explosive"]):
+			type_txt += "  💥"
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var name_lbl := _weapon_cell(String(w["name"]), 148, HORIZONTAL_ALIGNMENT_LEFT, 20, g.UI_FONT)
+		row.add_child(name_lbl)
+		row.add_child(_weapon_cell(str(int(w["damage"])),      52, HORIZONTAL_ALIGNMENT_CENTER, 20, Color(0.95, 0.75, 0.35)))
+		row.add_child(_weapon_cell("%.1f" % rate,              60, HORIZONTAL_ALIGNMENT_CENTER, 20, Color(0.55, 0.9, 0.75)))
+		row.add_child(_weapon_cell(str(int(w["mag"])),         48, HORIZONTAL_ALIGNMENT_CENTER, 20, Color(0.92, 0.94, 0.96)))
+		row.add_child(_weapon_cell("%.1fs" % float(w["reload"]), 64, HORIZONTAL_ALIGNMENT_CENTER, 20, Color(0.92, 0.94, 0.96)))
+		var type_lbl := _weapon_cell(type_txt, 0, HORIZONTAL_ALIGNMENT_LEFT, 20, Color(0.72, 0.78, 0.88))
+		type_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(type_lbl)
+		g._weapon_list.add_child(row)
+		# Thin separator between rows
+		var rdiv := ColorRect.new()
+		rdiv.color = Color(0.24, 0.56, 0.71, 0.15)
+		rdiv.custom_minimum_size = Vector2(0, 1)
+		rdiv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g._weapon_list.add_child(rdiv)
+	var hint := Label.new()
+	hint.text = "Pick up weapons on the map. Pistol is your starting sidearm."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", muted)
+	box.add_child(hint)
 	var close_btn := Button.new()
 	close_btn.text = "Close"
 	g.hud_builder._style_hud_button(close_btn, true)

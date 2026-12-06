@@ -452,4 +452,3 @@ func _sf_damage_player(child: Node, amount: int) -> void:	# Host-authoritative d
 		child.take_damage(amount, 0)
 	elif g.multiplayer.get_peers().has(child.get_multiplayer_authority()):
 		child.rpc_id(child.get_multiplayer_authority(), "take_damage", amount, 0)
-

@@ -154,7 +154,7 @@ func sync_powerup_pickup(kind: int, stored: Array) -> void:
 			return
 		validated.append(value)
 	var was_held: bool = p.stored_boosts.has(kind)
-	var had_room: bool = p.stored_boosts.size() < PickupKinds.MAX_STORED
+	var had_room: bool = p.stored_boosts.size() < MAX_STORED_BOOSTS
 	p.stored_boosts = validated
 	if was_held:
 		_pu_feed("Already carrying %s" % PickupKinds.kind_name(kind))

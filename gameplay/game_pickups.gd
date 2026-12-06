@@ -178,10 +178,6 @@ func _update_pickup_spawn(delta: float) -> void:
 
 
 func spawn_pickup_remote(pos: Vector2, pname: String, kind: int, spot_idx: int = -1) -> void:
-	# Validates and instantiates a remotely spawned pickup. The
-	# game.gd @rpc handler delegates here with no validation of
-	# its own — one place owns the rules, so the checks cannot
-	# drift apart between the two layers.
 	var sender: int = g.multiplayer.get_remote_sender_id()
 	if sender != 0 and sender != 1:
 		return
