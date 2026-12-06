@@ -51,16 +51,17 @@ const DESIGN_W := 1280.0 # home page layout is designed at 1280x720.
 # inside with a gap. At 1280x720 the rects are unchanged. The logo
 # and profile card stay left-anchored.
 const LOGO_RECT := Rect2(16, 14, 380, 148)
-const BTN_PRACTICE_RECT := Rect2(916, 210, 360, 71)
-const BTN_LAN_RECT := Rect2(916, 293, 360, 68)
-const BTN_CUSTOM_RECT := Rect2(916, 373, 360, 66)
-const BTN_SETTINGS_RECT := Rect2(916, 451, 360, 59)
+const BTN_PRACTICE_RECT := Rect2(916, 215, 360, 71)
+const BTN_LAN_RECT := Rect2(916, 298, 360, 68)
+const BTN_CUSTOM_RECT := Rect2(916, 378, 360, 66)
+const BTN_SETTINGS_RECT := Rect2(916, 456, 360, 59)
 const PROFILE_RECT := Rect2(32, 454, 391, 199)
 const ICON_GEAR_RECT := Rect2(1090, 26, 56, 56)
 const ICON_STATS_RECT := Rect2(1154, 26, 56, 56)
 const ICON_POWER_RECT := Rect2(1218, 26, 56, 56)
 const PROFILE_SCALE := 0.85 # profile card (and its contents) are 15% smaller
 const XP_TRACK_W := 162.0 # profile card XP bar track width (px) — 190 * 0.85
+const HOME_BTN_GAP := 12 # Consistent gap between home screen buttons
 
 
 # Live profile card values (created in _build_profile_card).

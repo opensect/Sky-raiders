@@ -61,24 +61,25 @@ const LAN_WIFI_TEX: Texture2D = preload("res://assets/ui/lan/wifi.svg")
 # field text and button text inside the two panels is one size —
 # 18 px. Text OUTSIDE the frames (title, Wi-Fi note, IP bar,
 # REFRESH, BACK/CANCEL, Online pill) keeps its own size.
-# Fields are 34 px tall with a 16 px left inset so the text sits
+# Fields are 36 px tall with a 16 px left inset so the text sits
 # with clear padding and is never clipped at the left border.
-# Buttons beside the fields are 34 px, the stepper − / + 28 px,
-# QUICK LAN MATCH is 32 px. Form insets are 40 px on both panels
+# Buttons beside the fields are 36 px, the stepper − / + 28 px,
+# QUICK LAN MATCH is 36 px. Form insets are 40 px on both panels
 # so no control crowds the frame edges. Row separation inside the
-# forms is 6 px.
+# forms is 8 px.
 # JOIN panel (simplified, Vijay): no Host IP field, no standalone
 # password field — joining is tap a room, room code + JOIN CODE,
 # or QUICK LAN MATCH. A private room asks for its password in a
 # popup at join time (see _show_password_prompt). The rooms-list
-# viewport takes the freed space: 232 px so exactly five 40 px
+# viewport takes the freed space: 240 px so exactly five 40 px
 # room cards show (card pitch 48 px) — no half-cut card at the
 # bottom of the list, and the empty-state label (55 px) fits.
 const LAN_TEXT_SIZE := 18
-const LAN_FIELD_H := 34
-const LAN_BTN_H := 34
+const LAN_FIELD_H := 36
+const LAN_BTN_H := 36
 const LAN_STEPPER_H := 28
 const LAN_FORM_INSET := 40
+const LAN_ROW_SEP := 8
 # the frames are never stretched: create 716x595 -> 602x500, join
 # 641x592 -> 541x500, both 500 tall, tops aligned at y=136.
 # CREATE ROOM is the sliced yellow button scaled down a little
@@ -86,7 +87,7 @@ const LAN_FORM_INSET := 40
 # into the create-panel art was erased from the texture first, so
 # no baked art shows around it.
 const LAN_TITLE_RECT := Rect2(12, 8, 445, 86)
-const LAN_NOTE_RECT := Rect2(70, 98, 480, 36)
+const LAN_NOTE_RECT := Rect2(70, 100, 480, 36)
 # IP bar: centred in the gap between the title (ends x=457) and
 # REFRESH (starts 130 px from the right edge) — gap centre is
 # 163.5 px right of the screen centre, so x=521 at 1280 (was 575,
@@ -104,13 +105,13 @@ const LAN_REFRESH_RECT := Rect2(1150, 24, 118, 47)
 # so it stays aligned under the panels.
 const LAN_CREATE_PANEL_RECT := Rect2(56, 136, 602, 500)
 const LAN_JOIN_PANEL_RECT := Rect2(682, 136, 541, 500)
-const LAN_CREATE_FORM_RECT := Rect2(96, 224, 522, 272)
-const LAN_JOIN_FORM_RECT := Rect2(722, 224, 461, 386)
-const LAN_CREATE_BTN_RECT := Rect2(107, 506, 500, 104)
-const LAN_BACK_RECT := Rect2(56, 646, 124, 46)
-const LAN_CANCEL_RECT := Rect2(190, 646, 118, 45)
-const LAN_ONLINE_RECT := Rect2(1085, 648, 140, 41)
-const LAN_STATUS_RECT := Rect2(320, 646, 750, 46)
+const LAN_CREATE_FORM_RECT := Rect2(96, 228, 522, 268)
+const LAN_JOIN_FORM_RECT := Rect2(722, 228, 461, 382)
+const LAN_CREATE_BTN_RECT := Rect2(107, 510, 500, 104)
+const LAN_BACK_RECT := Rect2(56, 648, 124, 46)
+const LAN_CANCEL_RECT := Rect2(190, 648, 118, 45)
+const LAN_ONLINE_RECT := Rect2(1085, 650, 140, 41)
+const LAN_STATUS_RECT := Rect2(320, 650, 750, 42)
 # Design screen centre (1280x720): _place_group anchors a rect
 # to the screen centre, so its design offsets are measured from
 # here and the rect is identical at 1280.
@@ -179,9 +180,9 @@ func _abs_vbox(parent: Control, rect: Rect2, sep: int, group: bool = false) -> V
 # min_h. The LAN fields are 36 px tall (LAN_FIELD_H), so the
 # buttons that sit beside them (JOIN / JOIN CODE) and QUICK LAN
 # MATCH get slimmed-down cut-accent styleboxes here (same look,
-# small margins) at 34 px (LAN_BTN_H) — and the stepper − / +
+# small margins) at 36 px (LAN_BTN_H) — and the stepper − / +
 # use the 28 px form (LAN_STEPPER_H) on the label row.
-func _compact_button(b: Button, font_size: int, min_w: int, h: int = 36, vmargin: int = 4, hmargin: int = 14) -> void:
+func _compact_button(b: Button, font_size: int, min_w: int, h: int = 36, vmargin: int = 5, hmargin: int = 14) -> void:
 	m.menu_ui._style_button(b, font_size, h, true)
 	for kind in ["normal", "hover", "pressed", "disabled"]:
 		var sb: GoStyleBoxCut = m.menu_ui._cut_accent_stylebox()
@@ -203,7 +204,7 @@ func _compact_button(b: Button, font_size: int, min_w: int, h: int = 36, vmargin
 # Field face (v4.3 tweaks, Vijay): one uniform field size
 # (LAN_FIELD_H tall) with proper padding on all sides — a 16 px
 # left inset so the text starts with a clear margin from the
-# left border and is never clipped, 16 px right, 4 px top/bottom
+# left border and is never clipped, 16 px right, 5 px top/bottom
 # so the text sits with breathing room vertically too.
 # The theme's LineEdit face renders a 36 px minimum as 48 px tall
 # with only a ~4 px left inset — too tall, too tight. Duplicate
@@ -225,8 +226,8 @@ func _field_style(le: LineEdit) -> void:
 			sb = flat
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
 		le.add_theme_stylebox_override(state, sb)
 	le.custom_minimum_size = Vector2(le.custom_minimum_size.x, LAN_FIELD_H)
 
@@ -359,7 +360,7 @@ func _build_multiplayer() -> void:
 
 	# --- CREATE A ROOM panel (left) ---
 	root.add_child(_tex_rect(LAN_PANEL_CREATE_TEX, LAN_CREATE_PANEL_RECT, true))
-	var create_box := _abs_vbox(root, LAN_CREATE_FORM_RECT, 6, true)
+	var create_box := _abs_vbox(root, LAN_CREATE_FORM_RECT, LAN_ROW_SEP, true)
 	_create_box = create_box
 	# (No sub-line under the header tab: the tab art already says
 	# "CREATE A ROOM", and the form must start below the tab's
@@ -479,7 +480,7 @@ func _build_multiplayer() -> void:
 	# first field (both forms start at y=224) and the rooms list
 	# takes the freed space.
 	root.add_child(_tex_rect(LAN_PANEL_JOIN_TEX, LAN_JOIN_PANEL_RECT, true))
-	var join_box := _abs_vbox(root, LAN_JOIN_FORM_RECT, 6, true)
+	var join_box := _abs_vbox(root, LAN_JOIN_FORM_RECT, LAN_ROW_SEP, true)
 	_join_box = join_box
 	# QA-078: join by room code — the host reads the code out
 	# (it is on the lobby's host-IP chip) and a friend types it
@@ -535,11 +536,11 @@ func _build_multiplayer() -> void:
 	# the previous layout.)
 	# Small and centred (Vijay): a modest secondary action, not a
 	# full-width hero — SHRINK_CENTER puts it in the middle of the
-	# form column, on the same 32 px grid as everything else.
+	# form column, on the same 36 px grid as everything else.
 	var quick_btn := Button.new()
 	quick_btn.text = "QUICK LAN MATCH"
 	quick_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_compact_button(quick_btn, LAN_TEXT_SIZE, 260, 32)
+	_compact_button(quick_btn, LAN_TEXT_SIZE, 260, LAN_BTN_H)
 	quick_btn.pressed.connect(m._on_quick_match_pressed)
 	join_box.add_child(quick_btn)
 
