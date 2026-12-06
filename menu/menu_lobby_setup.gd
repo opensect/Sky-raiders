@@ -167,9 +167,9 @@ func _refresh_lobby_buttons() -> void:
 	# button is drawn, so CTF never shows as the picked mode.
 	if not m.menu_lobby._ctf_available() and GameData.game_mode == 4:
 		GameData.game_mode = 0
-	# v3.5 QA-059: map buttons are invisible hit areas over the map
-	# cards — no text or button style on them. The selected state
-	# lives on the CARD: cyan border + teal fill + ✓ badge.
+	# Map cards: the selected state lives on the CARD (cyan
+	# border + teal fill + ✓ badge), same as before — the cards
+	# are strip cards now, the arrays are the same.
 	for i in m._map_buttons.size():
 		var mb: Button = m._map_buttons[i]
 		var selected: bool = i == GameData.map_id
@@ -178,25 +178,33 @@ func _refresh_lobby_buttons() -> void:
 			(m._map_cards[i] as PanelContainer).add_theme_stylebox_override("panel", m.menu_lobby._map_card_stylebox(selected))
 			(m._map_cards[i] as Control).modulate = Color(1, 1, 1, 1) if m._is_host else Color(1, 1, 1, 0.6)
 		if i < m._map_card_badges.size():
-			(m._map_card_badges[i] as Control).visible = selected # v3.6 QA-069: GoBadge now, was a Label
-	for i in m._mode_buttons.size():
-		var ob: Button = m._mode_buttons[i]
-		ob.visible = m.menu_lobby._ctf_available() or i != 4 # QA-112: hide CTF unless the map is Skyfall
-		ob.text = ("✓ " if i == GameData.game_mode else "") + GameData.MODE_NAMES[i]
-		ob.disabled = not m._is_host
-		m.menu_ui._style_selected(ob, i == GameData.game_mode, 20)
-	for i in m._limit_buttons.size():
-		var kl: int = [5, 10, 15][i]
-		var lb: Button = m._limit_buttons[i]
-		lb.text = ("✓ " if kl == GameData.kill_limit else "") + str(kl)
-		lb.disabled = not m._is_host
-		m.menu_ui._style_selected(lb, kl == GameData.kill_limit, 20)
-	for i in m._time_buttons.size():
-		var mins: int = [3, 5, 10][i]
-		var tb: Button = m._time_buttons[i]
-		tb.text = ("✓ " if mins == GameData.match_minutes else "") + "%d min" % mins
-		tb.disabled = not m._is_host
-		m.menu_ui._style_selected(tb, mins == GameData.match_minutes, 20)
+			(m._map_card_badges[i] as Control).visible = selected
+	# Game-mode popup row: current value + host-only state.
+	if m._lobby_mode_value_lbl != null:
+		m._lobby_mode_value_lbl.text = GameData.MODE_NAMES[GameData.game_mode]
+	if m._lobby_mode_row != null:
+		m._lobby_mode_row.modulate = Color.WHITE if m._is_host else Color(0.55, 0.55, 0.55, 1)
+	if m._lobby_mode_hit != null:
+		m._lobby_mode_hit.disabled = not m._is_host
+	# Kill-limit stepper (host only, steps 5 / 10 / 15).
+	if m._lobby_limit_value_lbl != null:
+		m._lobby_limit_value_lbl.text = str(GameData.kill_limit)
+	if m._lobby_limit_minus_btn != null:
+		m._lobby_limit_minus_btn.disabled = not m._is_host or GameData.kill_limit <= 5
+	if m._lobby_limit_plus_btn != null:
+		m._lobby_limit_plus_btn.disabled = not m._is_host or GameData.kill_limit >= 15
+	# Match-time stepper (host only, steps 3 / 5 / 10 min).
+	if m._lobby_time_value_lbl != null:
+		m._lobby_time_value_lbl.text = "%d min" % GameData.match_minutes
+	if m._lobby_time_minus_btn != null:
+		m._lobby_time_minus_btn.disabled = not m._is_host or GameData.match_minutes <= 3
+	if m._lobby_time_plus_btn != null:
+		m._lobby_time_plus_btn.disabled = not m._is_host or GameData.match_minutes >= 10
+	# Max-players stepper (LAN + lobby readouts, host only).
+	_refresh_max_buttons()
+	# START: the Button keeps .text/.disabled (the flow test
+	# reads both); the yellow kit art behind it dims when the
+	# button is disabled. PRACTICE MAP likewise (blue art).
 	if m._lobby_start_btn != null:
 		m._lobby_start_btn.visible = m._is_host
 		# QA-112 (v3.9): minimum to start — never a full team. Below
@@ -217,16 +225,31 @@ func _refresh_lobby_buttons() -> void:
 				m._lobby_start_btn.text = "START ANYWAY (%d/%d ready)" % [ready_count, m._lobby_players.size()]
 			else:
 				m._lobby_start_btn.text = "START MATCH"
+		if m._lobby_start_art != null:
+			m._lobby_start_art.modulate = Color(0.45, 0.45, 0.45, 0.85) if m._lobby_start_btn.disabled else Color.WHITE
+	if m._lobby_start_box != null:
+		m._lobby_start_box.visible = m._is_host
 	if m._lobby_practice_btn != null:
 		m._lobby_practice_btn.visible = m._is_host
+	if m._lobby_practice_box != null:
+		m._lobby_practice_box.visible = m._is_host
 	if m._ready_btn != null:
 		var my_id = m.multiplayer.get_unique_id()
 		var me_ready: bool = bool(m._lobby_players.get(my_id, {}).get("ready", false))
 		m._ready_btn.text = "READY ✓" if me_ready else "I'M READY"
 		m.menu_ui._style_selected(m._ready_btn, me_ready, 22)
+	# Private toggle (kit art, host only): setting button_pressed
+	# fires toggled, and the lobby wrapper swaps the texture, so
+	# this only sets the state.
+	if m._lobby_private_btn != null:
+		m._lobby_private_btn.button_pressed = GameData.room_private
+		m._lobby_private_btn.disabled = not m._is_host
+		m._lobby_private_btn.modulate = Color.WHITE if m._is_host else Color(0.55, 0.55, 0.55, 1)
+	# Friendly fire (kit art, host only): same pattern.
 	if m._ff_check != null:
 		m._ff_check.button_pressed = GameData.friendly_fire
 		m._ff_check.disabled = not m._is_host
+		m._ff_check.modulate = Color.WHITE if m._is_host else Color(0.55, 0.55, 0.55, 1)
 	if m._lobby_status != null:
 		# QA-145 (v4.1, Worker V): the host used to read "pick a
 		# map and mode, then start!" even while START sat disabled
@@ -245,41 +268,42 @@ func _refresh_lobby_buttons() -> void:
 		else:
 			m._lobby_status.text = "Waiting for the host to start the match..."
 	if m._host_ip_label != null:
-		# The joiner's lifeline: the host IP is always visible here,
-		# in its chip (v3.5 QA-059). Keep the label's own visibility
-		# in sync with the chip — the flow test reads the label.
-		# QA-078: the LAN-local room code rides on the same chip,
-		# so the host can read it out to friends.
+		# The host IP is the Host IP row in the left info panel
+		# (the flow test reads this label: visible + IP in text).
+		# The value is the bare IP: the "Host IP" caption already
+		# names it, so "HOST IP: <ip>" repeated the caption.
 		var ip_visible := false
-		var code_txt := ""
+		var ip := ""
 		if m._is_host:
-			var ip := LanDiscovery.lan_ip()
+			ip = LanDiscovery.lan_ip()
 			if ip != "":
-				code_txt = "  •  Room code: " + GameData.room_code(ip, GameData.room_name)
-				m._host_ip_label.text = "HOST IP: " + ip + "  —  friends type this IP to join" + code_txt
+				m._host_ip_label.text = ip
 			else:
-				m._host_ip_label.text = "No Wi-Fi IP found — connect to Wi-Fi or a hotspot, then re-host"
+				m._host_ip_label.text = "No Wi-Fi IP found"
 			ip_visible = true
 		elif GameData.host_ip != "":
-			code_txt = "  •  Room code: " + GameData.room_code(GameData.host_ip, GameData.room_name)
-			m._host_ip_label.text = "Connected to host: " + GameData.host_ip + code_txt
+			ip = GameData.host_ip
+			m._host_ip_label.text = ip
 			ip_visible = true
 		m._host_ip_label.visible = ip_visible
 		if m._host_ip_chip != null:
 			m._host_ip_chip.visible = ip_visible
-	# v3.5 QA-059: room info is labelled fields in the room panel,
-	# not one long plain text line. v3.6 QA-069: the fields are
-	# tiles in the stat strip now, and the header pill shows the
-	# same player count — both updated here, same values.
+		if m._room_info_values.has("Code"):
+			if ip != "":
+				(m._room_info_values["Code"] as Label).text = GameData.room_code(ip, GameData.room_name)
+			else:
+				(m._room_info_values["Code"] as Label).text = "—"
+	# Room info (only the keys the compact lobby shows — Map,
+	# Kill limit, Time and Friendly fire live in the strip and
+	# the settings column now, so their keys are absent).
 	if not m._room_info_values.is_empty():
 		var priv := "Private" if GameData.room_private else "Public"
-		m._room_info_values["Room"].text = "%s • %s" % [GameData.room_name, priv]
-		m._room_info_values["Players"].text = "%d/%d" % [m._lobby_players.size(), GameData.max_players]
-		m._room_info_values["Map"].text = GameData.MAP_NAMES[GameData.map_id]
-		m._room_info_values["Mode"].text = GameData.MODE_NAMES[GameData.game_mode]
-		m._room_info_values["Kill limit"].text = str(GameData.kill_limit)
-		m._room_info_values["Time"].text = "%d min" % GameData.match_minutes
-		m._room_info_values["Friendly fire"].text = "On" if GameData.friendly_fire else "Off"
+		if m._room_info_values.has("Room"):
+			(m._room_info_values["Room"] as Label).text = "%s • %s" % [GameData.room_name, priv]
+		if m._room_info_values.has("Players"):
+			(m._room_info_values["Players"] as Label).text = "PLAYERS %d/%d" % [m._lobby_players.size(), GameData.max_players]
+		if m._room_info_values.has("Mode"):
+			(m._room_info_values["Mode"] as Label).text = GameData.MODE_NAMES[GameData.game_mode]
 	if m._lobby_players_badge != null:
 		m._lobby_players_badge.label_text = "%d/%d PLAYERS" % [m._lobby_players.size(), GameData.max_players]
 	# QA-107 (v3.8): the limit is always kills now — Capture the
@@ -288,41 +312,43 @@ func _refresh_lobby_buttons() -> void:
 		m._limit_label.text = "Kill limit:"
 	if m._strip_limit_cap != null:
 		m._strip_limit_cap.text = "KILL LIMIT"
-	# QA-078: team pick row only exists for team modes; the
-	# appearance rows always show the current saved choice.
-	# QA-112: CTF (mode 4) is a team mode too, so the team row
-	# shows for it as well (it was TDM-only while CTF was removed).
+	# Team popup row (team modes only) + its value + team dot.
 	var team_mode := GameData.game_mode == 1 or GameData.game_mode == 4
 	if m._team_section_label != null:
 		m._team_section_label.visible = team_mode
-	for i in m._team_buttons.size():
-		var tb: Button = m._team_buttons[i]
-		tb.visible = team_mode
-		var tv: int = [-1, 0, 1][i]
-		tb.text = ("✓ " if tv == m._my_team else "") + ("AUTO" if tv == -1 else ("RED" if tv == 0 else "BLUE"))
-		m.menu_ui._style_selected(tb, tv == m._my_team, 20)
-	# QA-112 (v3.9): the role row shows on Skyfall (any mode); the
-	# team banners show only for Skyfall CTF. Role icons use the
-	# local player's team colour, so they refresh here too (the
-	# team pick calls this refresh). Roles are labels only.
+	if m._lobby_team_value_lbl != null:
+		m._lobby_team_value_lbl.text = "AUTO" if m._my_team == -1 else ("RED" if m._my_team == 0 else "BLUE")
+	if m._lobby_team_dot != null:
+		if m._my_team == 0:
+			m._lobby_team_dot.texture = m.menu_lobby.DOT_TEX[0]
+			m._lobby_team_dot.visible = true
+		elif m._my_team == 1:
+			m._lobby_team_dot.texture = m.menu_lobby.DOT_TEX[1]
+			m._lobby_team_dot.visible = true
+		else:
+			m._lobby_team_dot.visible = false
+	# Role popup row (Skyfall only) + value + icon; the team
+	# banners show only for Skyfall CTF. Roles are labels only.
 	var on_skyfall := GameData.map_id == GameData.SKYFALL_MAP_ID
 	if m._role_section_label != null:
 		m._role_section_label.visible = on_skyfall
 	if m._role_row != null:
 		m._role_row.visible = on_skyfall
-	for i in m._role_buttons.size():
-		var rb: Button = m._role_buttons[i]
-		rb.visible = on_skyfall
-		rb.icon = _role_icon(m._my_team, i)
-		rb.text = ("✓ " if i == GameData.role else "") + GameData.ROLE_NAMES[i]
-		m.menu_ui._style_selected(rb, i == GameData.role, 18)
+	if m._lobby_role_value_lbl != null:
+		m._lobby_role_value_lbl.text = GameData.ROLE_NAMES[GameData.role]
+	if m._lobby_role_icon != null:
+		m._lobby_role_icon.texture = _role_icon(m._my_team, GameData.role)
+		m._lobby_role_icon.visible = on_skyfall
 	if m._skyfall_banner_row != null:
 		m._skyfall_banner_row.visible = on_skyfall and GameData.game_mode == 4
-	for i in m._lobby_color_buttons.size():
-		var cb: Button = m._lobby_color_buttons[i]
-		cb.text = ("✓ " if i == GameData.color_index else "") + GameData.COLOR_NAMES[i]
-		m.menu_ui._style_selected(cb, i == GameData.color_index, 18)
+	# Your colour popup row: colour dot + name.
+	if m._lobby_color_value_lbl != null:
+		m._lobby_color_value_lbl.text = GameData.COLOR_NAMES[GameData.color_index]
+	if m._lobby_color_dot != null:
+		m._lobby_color_dot.texture = m.menu_lobby.DOT_TEX[GameData.color_index]
+		m._lobby_color_dot.visible = true
 	m.menu_lobby._refresh_vote_buttons()
+	m.menu_lobby._update_lobby_map_arrows()
 
 
 func _refresh_lobby_list() -> void:
@@ -332,96 +358,202 @@ func _refresh_lobby_list() -> void:
 	ids.sort()
 	for id in ids:
 		var info: Dictionary = m._lobby_players[id]
-		# v3.5 QA-059: proper player cards — thicker colour bar,
-		# bigger portrait, name + HOST / YOU badge chips, and the
-		# READY status as a coloured chip (green = ready, grey =
-		# not ready) instead of a bare text tag.
-		var card := PanelContainer.new()
-		# v3.5 QA-059: the card itself is mouse-transparent so a
-		# drag on a player card scrolls the left column (same
-		# PanelContainer trap as the room panel); the KICK button
-		# inside keeps its own input.
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var card_sb := StyleBoxFlat.new()
-		card_sb.bg_color = Color(0.10, 0.16, 0.25, 0.92)
-		card_sb.set_corner_radius_all(10)
-		card_sb.border_color = Color(0.25, 0.38, 0.52)
-		card_sb.set_border_width_all(1)
-		card_sb.content_margin_left = 10
-		card_sb.content_margin_right = 10
-		card_sb.content_margin_top = 8
-		card_sb.content_margin_bottom = 8
-		card.add_theme_stylebox_override("panel", card_sb)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		card.add_child(row)
-		var bar := ColorRect.new()
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.color = GameData.PLAYER_COLORS[int(info.get("color", 0)) % GameData.PLAYER_COLORS.size()]
-		bar.custom_minimum_size = Vector2(8, 0)
-		bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		row.add_child(bar)
-		# v3.6 QA-069: the HOST / YOU / READY chips are gohud
-		# GoBadges now (the hand-rolled _badge_chip is deleted);
-		# portrait 60x72 (was 52x64). Badges stay
-		# mouse-transparent so drags scroll the left column.
-		var portrait := TextureRect.new()
-		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		portrait.texture = m.menu_screens._portrait_texture(int(info.get("portrait", 0)))
-		portrait.custom_minimum_size = Vector2(60, 72)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(portrait)
-		var lbl := Label.new()
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.text = String(info.get("name", "Player"))
-		lbl.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-		lbl.add_theme_font_size_override("font_size", 22)
-		lbl.add_theme_color_override("font_color", GameData.PLAYER_COLORS[int(info.get("color", 0)) % GameData.PLAYER_COLORS.size()])
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(lbl)
-		# QA-112 (v3.9): each player's Skyfall role icon, small
-		# (~32 px), next to their name. The icon matches THAT
-		# player's team + role; team -1 / unset falls back to red.
-		# Roles are labels only — no gameplay effect.
-		var role_icon := TextureRect.new()
-		role_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		role_icon.texture = _role_icon(int(info.get("team", -1)), int(info.get("role", 0)))
-		role_icon.custom_minimum_size = Vector2(32, 32)
-		role_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		role_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		role_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(role_icon)
-		if int(id) == 1:
-			row.add_child(m.menu_lobby._lobby_chip("HOST", m.UI_WARNING))
-		elif int(id) == m.multiplayer.get_unique_id():
-			row.add_child(m.menu_lobby._lobby_chip("YOU", m.UI_ACCENT))
-		var is_ready: bool = bool(info.get("ready", false))
-		if is_ready:
-			row.add_child(m.menu_lobby._lobby_chip("READY ✓", m.UI_SUCCESS))
-		else:
-			row.add_child(m.menu_lobby._lobby_chip("NOT READY", m.UI_FONT_MUTED))
-		# QA-078: team chip in team modes (RED / BLUE / AUTO).
-		# QA-112: CTF (mode 4) is a team mode too.
-		if GameData.game_mode == 1 or GameData.game_mode == 4:
-			var pt: int = int(info.get("team", -1))
-			if pt == 0:
-				row.add_child(m.menu_lobby._lobby_chip("RED", m.UI_DANGER))
-			elif pt == 1:
-				row.add_child(m.menu_lobby._lobby_chip("BLUE", Color(0.25, 0.55, 0.95)))
-			else:
-				row.add_child(m.menu_lobby._lobby_chip("AUTO", m.UI_FONT_MUTED))
-		# The host can remove a player from the room.
-		if m._is_host and int(id) != 1 and int(id) != m.multiplayer.get_unique_id():
-			var kick_btn := Button.new()
-			kick_btn.text = "KICK"
-			kick_btn.custom_minimum_size = Vector2(90, 56)
-			m.menu_ui._style_button(kick_btn, 20, 56)
-			kick_btn.pressed.connect(m._on_kick_pressed.bind(int(id)))
-			row.add_child(kick_btn)
-			m.menu_ui._connect_scroll_button(kick_btn, m._lobby_left_scroll)
-		m._lobby_list.add_child(card)
+		m._lobby_list.add_child(_lobby_player_row(info, int(id)))
+	# Empty slots: the room's free places, clearly empty, so the
+	# host can see at a glance how many more can join.
+	for k in range(m._lobby_players.size(), GameData.max_players):
+		m._lobby_list.add_child(_lobby_empty_row())
+
+
+# One kit player row (39 px): row art + portrait slot (navy patch
+# over the art's baked cityscape thumbnail, kit avatar card as
+# the frame, real portrait on top) + name + role icon + team dot
+# (team modes) + crown (host) / YOU chip + ready check in the
+# row's right circle (empty circle = not ready) + KICK (host).
+func _lobby_row_shell() -> Control:
+	var root := Control.new()
+	root.custom_minimum_size = Vector2(0, 39)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var art := TextureRect.new()
+	art.texture = m.menu_lobby.LIST_ROW_TEX
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(art)
+	var patch := ColorRect.new()
+	patch.color = Color(0.008, 0.137, 0.259)
+	patch.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	patch.offset_left = 5
+	patch.offset_top = 4
+	patch.offset_right = 101
+	patch.offset_bottom = 35
+	patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(patch)
+	var frame := TextureRect.new()
+	frame.texture = m.menu_lobby.AVATAR_CARD_TEX
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.offset_left = 37
+	frame.offset_top = 3
+	frame.offset_right = 70
+	frame.offset_bottom = 36
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(frame)
+	return root
+
+
+func _lobby_player_row(info: Dictionary, id: int) -> Control:
+	var root := _lobby_row_shell()
+	var portrait := TextureRect.new()
+	portrait.texture = m.menu_screens._portrait_texture(int(info.get("portrait", 0)))
+	portrait.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	portrait.offset_left = 37
+	portrait.offset_top = 3
+	portrait.offset_right = 70
+	portrait.offset_bottom = 36
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(portrait)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 108
+	row.offset_top = 2
+	row.offset_right = -56
+	row.offset_bottom = -2
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	# Name in a clipping wrapper: a long name's minimum width
+	# (its full text) would push the role icon / dot / KICK out
+	# of the row (a Label's clip_contents does NOT shrink its
+	# minimum size in Godot 4.7). The wrapper's minimum width
+	# is 0, so the name takes only the space left and truncates
+	# with an ellipsis instead of shoving the KICK off the row.
+	var name_wrap := Control.new()
+	name_wrap.clip_contents = true
+	name_wrap.custom_minimum_size = Vector2(0, 24)
+	name_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(name_wrap)
+	var lbl := Label.new()
+	lbl.text = String(info.get("name", "Player"))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", GameData.PLAYER_COLORS[int(info.get("color", 0)) % GameData.PLAYER_COLORS.size()])
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.clip_contents = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_wrap.add_child(lbl)
+	# Each player's Skyfall role icon, small, next to their name.
+	# The icon matches THAT player's team + role; team -1 / unset
+	# falls back to red. Roles are labels only.
+	var role_icon := TextureRect.new()
+	role_icon.texture = _role_icon(int(info.get("team", -1)), int(info.get("role", 0)))
+	role_icon.custom_minimum_size = Vector2(26, 26)
+	role_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	role_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	role_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	role_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(role_icon)
+	# Team dot in team modes (RED / BLUE; AUTO shows no dot).
+	if GameData.game_mode == 1 or GameData.game_mode == 4:
+		var pt: int = int(info.get("team", -1))
+		if pt == 0 or pt == 1:
+			var dot := TextureRect.new()
+			dot.texture = m.menu_lobby.DOT_TEX[pt]
+			dot.custom_minimum_size = Vector2(14, 14)
+			dot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			dot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(dot)
+	# Host = crown badge (kit); the HOST text chip is gone.
+	if id == 1:
+		var crown := TextureRect.new()
+		crown.texture = m.menu_lobby.CROWN_TEX
+		crown.custom_minimum_size = Vector2(30, 16)
+		crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		crown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(crown)
+	elif id == m.multiplayer.get_unique_id():
+		row.add_child(m.menu_lobby._lobby_chip("YOU", m.UI_ACCENT))
+	# Ready = green check in the row's right circle (the kit's
+	# own selected-row language); not ready = the circle stays
+	# empty and the name dims.
+	var is_ready: bool = bool(info.get("ready", false))
+	if is_ready:
+		var check := TextureRect.new()
+		check.texture = m.menu_lobby.CHECK_GREEN_TEX
+		# IGNORE_SIZE: without it the check keeps the texture's
+		# 69x74 minimum size and renders huge, spilling over the
+		# row and the panel edge. Offsets centre the 24x24 check
+		# on the row art's radio circle (art x~407 of 450).
+		check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		check.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		check.offset_left = -52
+		check.offset_top = 8
+		check.offset_right = -28
+		check.offset_bottom = 32
+		check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(check)
+	else:
+		lbl.modulate = Color(0.7, 0.7, 0.7, 1)
+	# The host can remove a player from the room. Small on
+	# purpose (2026-12-06): 52x26 at 14 px, centred in the row —
+	# the old 64x32 button grew to 71x41 on its stylebox margins
+	# and overflowed the 39 px row. The stylebox margins are
+	# tightened here (the shared _style_button margins are 20/10
+	# and would grow it again); the row ends 4 px clear of the
+	# ready-check circle (HBox right inset -56 vs check at -52).
+	if m._is_host and id != 1 and id != m.multiplayer.get_unique_id():
+		var kick_btn := Button.new()
+		kick_btn.text = "KICK"
+		kick_btn.custom_minimum_size = Vector2(52, 26)
+		m.menu_ui._style_button(kick_btn, 14, 26)
+		for kind in ["normal", "hover", "pressed", "disabled"]:
+			var sb := kick_btn.get_theme_stylebox(kind) as StyleBoxFlat
+			if sb != null:
+				sb.content_margin_left = 8
+				sb.content_margin_right = 8
+				sb.content_margin_top = 3
+				sb.content_margin_bottom = 3
+		kick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		kick_btn.pressed.connect(m._on_kick_pressed.bind(id))
+		row.add_child(kick_btn)
+		m.menu_ui._connect_scroll_button(kick_btn, m._lobby_left_scroll)
+	return root
+
+
+func _lobby_empty_row() -> Control:
+	var root := _lobby_row_shell()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 108
+	row.offset_top = 2
+	row.offset_right = -56
+	row.offset_bottom = -2
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	var lbl := Label.new()
+	lbl.text = "Waiting for player…"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", m.FONT_BODY)
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", m.UI_FONT_MUTED)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(lbl)
+	return root
 
 
 func _on_max_pressed(n: int) -> void:
@@ -450,6 +582,23 @@ func _refresh_max_buttons() -> void:
 		m._max_minus_btn.disabled = GameData.max_players <= 2
 	if m._max_plus_btn != null:
 		m._max_plus_btn.disabled = GameData.max_players >= 12
+	# Compact lobby (2026-12-06): the same stepper lives in the
+	# lobby's settings column (host only) — same values, same ends.
+	if m._lobby_max_value_label != null:
+		m._lobby_max_value_label.text = str(GameData.max_players)
+	if m._lobby_max_minus_btn != null:
+		m._lobby_max_minus_btn.disabled = not m._is_host or GameData.max_players <= 2
+	if m._lobby_max_plus_btn != null:
+		m._lobby_max_plus_btn.disabled = not m._is_host or GameData.max_players >= 12
+
+
+# Lobby max-players stepper: same step/clamp as the LAN stepper,
+# then broadcast so every phone in the room sees the new max.
+func _on_lobby_max_stepped(delta: int) -> void:
+	if not m._is_host:
+		return
+	_on_max_stepped(delta)
+	m._broadcast_lobby()
 
 
 func _on_private_toggled(on: bool) -> void:

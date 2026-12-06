@@ -36,6 +36,11 @@ const TEX_UI_BAR_BLUE_MED: Texture2D = preload("res://assets/user_assets_v3/ui_f
 # are the 2nd/3rd), so the warning chip uses bar_red_med instead
 # (the PLAN's own fallback for this chip).
 const TEX_UI_BAR_RED_MED: Texture2D = preload("res://assets/user_assets_v3/ui_frames/bar_red_med.png")
+# HUD rework (2026-12-06): top-right icons cropped from the user's
+# gameplay mockup + weapon frames from the user's frames sheet.
+const TEX_HUD_BTN_STATS: Texture2D = preload("res://assets/ui/hud/hud_btn_stats.png")
+const TEX_HUD_BTN_PAUSE: Texture2D = preload("res://assets/ui/hud/hud_btn_pause.png")
+const TEX_HUD_WEAPON_PANEL: Texture2D = preload("res://assets/ui/hud/hud_weapon_panel.png")
 
 
 # QA-145: one 9-slice StyleBoxTexture from a UI-frames PNG, with
@@ -64,6 +69,35 @@ func _outline_label(l: Label) -> void:
 	l.add_theme_color_override("font_color", g.UI_FONT)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 4)
+
+
+# HUD rework (2026-12-06): an icon button whose art IS the button —
+# the cropped texture (own border, own icon) fills the whole rect,
+# so every stylebox is empty and there is no extra frame or fill.
+# Same type as every other HUD button (Button), so the existing
+# score/pause variables and touch routing keep working.
+func _hud_art_button(tex: Texture2D) -> Button:
+	var b := Button.new()
+	b.text = ""
+	b.icon = tex
+	b.expand_icon = true
+	b.focus_mode = Control.FOCUS_NONE
+	for kind in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(kind, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+# HUD rework (2026-12-06): a fully transparent tap zone (the
+# weapon panel's baked arrows) — no text, no icon, no visuals.
+func _hud_flat_button() -> Button:
+	var b := Button.new()
+	b.text = ""
+	b.focus_mode = Control.FOCUS_NONE
+	for kind in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(kind, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
 
 
 func _build_hud() -> void:
@@ -215,60 +249,77 @@ func _build_hud() -> void:
 	g._sf_event_label.visible = false
 	mid.add_child(g._sf_event_label)
 
-	# QA-067 (v3.6) — COMPACT TOP-RIGHT. The v3.5 QA-057 panel was
-	# 284x268 px of always-on stats and the user said it BLOCKS THE
-	# SCREEN during play. Now only two 56 px icon buttons live in
-	# this corner (SCORE + pause, gohud GoIconButtons in a slim
-	# pill), and the stats hide behind SCORE: Kills / Deaths /
-	# Players are NOT on screen any more — tap SCORE and the
-	# scoreboard shows them (same rows as before, sorted by kills).
-	# Weapon + ammo and grenades stay visible as ONE slim line
-	# under the pill: they are live combat info, not stats (the
-	# reload state — "Rifle - reloading 47%" — only ever showed
-	# there, and the simple reload button (QA-070) has no other
-	# readout). Total top-right footprint is now ~348x94 px
-	# (pill 184x56 + one 30 px ammo line) instead of 284x268 —
-	# the centre of the screen and the kill-feed area stay clear.
-	# Both buttons work exactly as before (SCORE toggles the
-	# scoreboard, pause toggles the pause menu); _topright_btn_row
-	# still holds them, so _build_touch_controls and
-	# is_hud_control_pos need no changes.
-	var topright_pill := PanelContainer.new()
-	topright_pill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	topright_pill.offset_left = -196
-	topright_pill.offset_right = -12
-	topright_pill.offset_top = 12
-	topright_pill.offset_bottom = 68
-	topright_pill.theme = GoUi.theme()
-	# QA-145 (Worker F): the pill backing wears the UI-frames blue
-	# pill now (same rect; the SCORE/pause GoIconButtons inside
-	# are unchanged).
-	topright_pill.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_BUTTON_PILL_BLUE, 20, 8, 8, 0, 0))
-	g.hud.add_child(topright_pill)
+	# HUD rework (2026-12-06): the top-right corner is the user's
+	# mockup icons now — stats (chart), pause (II) — two standalone
+	# buttons, no shared pill backing. (The green + was removed:
+	# it had no action in the game.) Stats opens the scoreboard
+	# and pause opens the pause menu, exactly as the old SCORE/pause
+	# buttons did (same handlers, same variables, so
+	# is_hud_control_pos and the layout tests need no changes).
+	# Both are 59 px tall at y12, right edge 12 px from the screen
+	# edge, 8 px apart.
+	g.score_button = _hud_art_button(TEX_HUD_BTN_STATS)
+	g.score_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	g.score_button.offset_left = -138
+	g.score_button.offset_right = -80
+	g.score_button.offset_top = 12
+	g.score_button.offset_bottom = 71
+	g.score_button.tooltip_text = "Scoreboard"
+	g.score_button.pressed.connect(g._on_score_pressed)
+	g.hud.add_child(g.score_button)
 
-	# Button row: SCORE + pause land here from _build_touch_controls.
-	g._topright_btn_row = HBoxContainer.new()
-	g._topright_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	g._topright_btn_row.add_theme_constant_override("separation", 8)
-	topright_pill.add_child(g._topright_btn_row)
+	g.pause_button = _hud_art_button(TEX_HUD_BTN_PAUSE)
+	g.pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	g.pause_button.offset_left = -72
+	g.pause_button.offset_right = -12
+	g.pause_button.offset_top = 12
+	g.pause_button.offset_bottom = 71
+	g.pause_button.tooltip_text = "Pause"
+	g.pause_button.pressed.connect(g._toggle_pause)
+	g.hud.add_child(g.pause_button)
 
-	# Slim ammo line under the pill: weapon icon + "Rifle 30/90"
-	# + grenades. One row, ~30 px tall, translucent so the map
-	# reads through faintly but the text stays readable.
-	var ammo_chip := PanelContainer.new()
-	ammo_chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	ammo_chip.offset_left = -340 # was -360 — narrowed 20 px so it never clips on 480p phones (854 px wide)
-	ammo_chip.offset_right = -12
-	ammo_chip.offset_top = 76
-	ammo_chip.offset_bottom = 106
-	# QA-145 (Worker F): the ammo chip wears the UI-frames thin
-	# divider now (same rect, same content margins as the flat chip).
-	ammo_chip.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_DIVIDER_THIN, 8, 10, 10, 2, 2))
-	g.hud.add_child(ammo_chip)
-	var ammo_row := HBoxContainer.new()
-	ammo_row.alignment = BoxContainer.ALIGNMENT_END
-	ammo_row.add_theme_constant_override("separation", 8)
-	ammo_chip.add_child(ammo_row)
+	# HUD rework (2026-12-06): the slim ammo line is the user's
+	# frames-sheet long panel now (400x74, same right edge as the
+	# icons above it): the current weapon's art + live ammo + the
+	# grenade count. The panel IS the switcher now — it is a flat
+	# Button, so a tap anywhere on it cycles to the next weapon
+	# (same select_next path as the old arrow). The frame's baked
+	# left/right arrows are decoration only, and the three slot
+	# frames below it were removed. Same live values as the old
+	# ammo line (icon, mag/reserve, grenade count, reload state).
+	# The row's children all ignore mouse input so the tap always
+	# reaches the panel Button itself.
+	var wpanel := _hud_flat_button()
+	wpanel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	wpanel.offset_left = -412
+	wpanel.offset_right = -12
+	wpanel.offset_top = 79
+	wpanel.offset_bottom = 153
+	wpanel.tooltip_text = "Tap to switch weapon"
+	wpanel.pressed.connect(g._on_weapon_next_pressed)
+	g.hud.add_child(wpanel)
+	g._hud_weapon_panel = wpanel
+	var wbg := TextureRect.new()
+	wbg.texture = TEX_HUD_WEAPON_PANEL
+	wbg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wbg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wbg.stretch_mode = TextureRect.STRETCH_SCALE
+	wbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wpanel.add_child(wbg)
+	var wrow := HBoxContainer.new()
+	wrow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Fix (2026-12-06): the row used to span the panel's full rect,
+	# so the EXPAND_FILL weapon icon pushed the ammo label and the
+	# grenade count right up to the panel's outer edge — under the
+	# baked right arrow the grenade count spilled half outside the
+	# frame ("7 / 90" + grenade "2"). The row now insets 48 px on
+	# each side, clearing the baked 44 px arrows, so all content
+	# lives inside the frame's visible interior (916..1220 @1280).
+	wrow.offset_left = 48
+	wrow.offset_right = -48
+	wrow.add_theme_constant_override("separation", 4)
+	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wpanel.add_child(wrow)
 
 	# QA-119 (v3.11) + QA-130: power-up slots — TOP-RIGHT, a bit
 	# down from the top edge (below the ammo chip, y114), so they
@@ -281,10 +332,22 @@ func _build_hud() -> void:
 	# shows under the row.
 	g._sf_slot_panel = PanelContainer.new()
 	g._sf_slot_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	g._sf_slot_panel.offset_left = -224
+	g._sf_slot_panel.offset_left = -252
 	g._sf_slot_panel.offset_right = -12
-	g._sf_slot_panel.offset_top = 114
-	g._sf_slot_panel.offset_bottom = 206
+	# HUD rework (2026-12-06): enlarged to fit the powerups
+	# (was 212x92, now 240x100). Icons are 64 px so the 64 px
+	# power-up art draws 1:1; the row is 208 px wide (3x64 + 2x8
+	# gaps) inside a 224 px content width, so the icons sit 16 px
+	# from the frame's left/right edges; vertically the row +
+	# label block is centred, so the icons sit ~16-18 px from the
+	# top/bottom edges. Moved UP 2026-12-06 (was y286-386): the
+	# panel now sits in the band between the weapon panel (bottom
+	# y153) and the message label — the message label moved down
+	# 36 px (y230->266) to make room, so the panel fits at y158
+	# with 5 px clear above and 8 px clear below, icons still
+	# 64 px. Same behaviour otherwise — only the position changed.
+	g._sf_slot_panel.offset_top = 158
+	g._sf_slot_panel.offset_bottom = 258
 	g._sf_slot_panel.theme = GoUi.theme()
 	# QA-145 (Worker F): the slot panel wears the UI-frames message
 	# panel now (same rect, same content margins; the 56 px slot
@@ -293,6 +356,7 @@ func _build_hud() -> void:
 	g._sf_slot_panel.visible = false
 	g.hud.add_child(g._sf_slot_panel)
 	var slot_box := VBoxContainer.new()
+	slot_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	slot_box.add_theme_constant_override("separation", 4)
 	g._sf_slot_panel.add_child(slot_box)
 	var slot_row := HBoxContainer.new()
@@ -302,7 +366,7 @@ func _build_hud() -> void:
 	g._sf_slot_row = slot_row
 	for i in 3:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(56, 56)
+		btn.custom_minimum_size = Vector2(64, 64)
 		btn.expand_icon = true
 		btn.icon = GameAssets.SF_TEX_SLOT[i]
 		_style_hud_button(btn)
@@ -347,30 +411,53 @@ func _build_hud() -> void:
 	_outline_label(g.players_label)
 	hidden_stats.add_child(g.players_label)
 
+	# HUD rework (2026-12-06): the same live readouts now live
+	# inside the weapon panel's row: weapon icon, mag/reserve,
+	# grenade glyph + count. Same variables, same update code.
+	# The icon is EXPAND_FILL with a 100 px minimum: it absorbs
+	# the row's slack, so the ammo label and grenade count keep
+	# their places even when the ammo label grows during reload
+	# ("Reloading 47%" is wider than "35 / 90" — the icon shrinks
+	# instead of pushing the grenade count off the panel). The
+	# row's 48 px side margins (see above) are what actually keep
+	# the grenade count inside the frame; the icon minimum only
+	# bounds how small the icon itself gets. The labels ignore
+	# mouse input so a tap anywhere on the row reaches the panel
+	# Button and switches weapon.
 	g.weapon_icon = TextureRect.new()
-	g.weapon_icon.custom_minimum_size = Vector2(48, 20)
+	g.weapon_icon.custom_minimum_size = Vector2(100, 56)
+	g.weapon_icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	g.weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ammo_row.add_child(g.weapon_icon)
+	g.weapon_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	g.weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrow.add_child(g.weapon_icon)
 	g.weapon_label = Label.new()
-	g.weapon_label.text = "Rifle 30"
-	g.weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	g.weapon_label.text = "35 / 90"
+	g.weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	g.weapon_label.add_theme_font_size_override("font_size", 18)
+	g.weapon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	g.weapon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_outline_label(g.weapon_label)
-	ammo_row.add_child(g.weapon_label)
+	wrow.add_child(g.weapon_label)
 
-	var ammo_sep := Label.new()
-	ammo_sep.text = "•"
-	ammo_sep.add_theme_font_size_override("font_size", 18)
-	_outline_label(ammo_sep)
-	ammo_row.add_child(ammo_sep)
+	g._hud_grenade_icon = TextureRect.new()
+	g._hud_grenade_icon.texture = g.HUD_TEX_BTN_GRENADE
+	g._hud_grenade_icon.custom_minimum_size = Vector2(20, 20)
+	g._hud_grenade_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	g._hud_grenade_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	g._hud_grenade_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	g._hud_grenade_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrow.add_child(g._hud_grenade_icon)
 
 	g.grenade_label = Label.new()
-	g.grenade_label.text = "Grenades: 2"
-	g.grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	g.grenade_label.add_theme_font_size_override("font_size", 18)
+	g.grenade_label.text = "2"
+	g.grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	g.grenade_label.add_theme_font_size_override("font_size", 16)
+	g.grenade_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	g.grenade_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_outline_label(g.grenade_label)
-	ammo_row.add_child(g.grenade_label)
+	wrow.add_child(g.grenade_label)
 
 	# Phase 4: FPS counter (settings toggle, off by default) —
 	# v3.6: it sits under the ammo line, not inside a panel, and
@@ -402,32 +489,21 @@ func _build_hud() -> void:
 	g._net_stats_label.visible = g._net_stats_visible
 	g.hud.add_child(g._net_stats_label)
 
-	# QA-137 (v3.14): the message sits on the kit's message-box
-	# panel now (a 9-slice StyleBoxTexture so the chamfered corners
-	# stay intact while the panel stretches to the message width).
-	# The panel is 425 px wide, 40 px tall, centred at the top;
-	# the message label draws on top of it, unchanged.
-	var msg_box := PanelContainer.new()
-	msg_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	msg_box.offset_left = -212
-	msg_box.offset_right = 212
-	msg_box.offset_top = 178
-	msg_box.offset_bottom = 218
-	var msg_sb := StyleBoxTexture.new()
-	msg_sb.texture = g.HUD_TEX_MESSAGE_BOX
-	msg_sb.texture_margin_left = 24
-	msg_sb.texture_margin_right = 24
-	msg_sb.texture_margin_top = 24
-	msg_sb.texture_margin_bottom = 24
-	msg_box.add_theme_stylebox_override("panel", msg_sb)
-	g.hud.add_child(msg_box)
-
+	# HUD rework (2026-12-06): the centre message box frame was
+	# removed — the message label below is plain text now, with no
+	# backing panel behind it. Only the frame went; the label and
+	# everything that writes to it are unchanged.
 	g.message_label = Label.new()
 	g.message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	# Skyfall's CTF status can show two flags plus comeback and event
 	# rows; keep the two-line notification band below that full stack.
-	g.message_label.offset_top = 230 # was 225 — extra 5 px clears the CTF flag label stack
-	g.message_label.offset_bottom = 278
+	# Moved down 36 px 2026-12-06 (was 230-278) so the power-up
+	# frame fits in the band above it (weapon panel bottom y153 to
+	# message top y266); the panel sits at y158-258. The message is
+	# transient centre text — 36 px lower is still well above the
+	# play area and clears the countdown/intro labels below it.
+	g.message_label.offset_top = 266
+	g.message_label.offset_bottom = 314
 	g.message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g.message_label.max_lines_visible = 2
@@ -787,10 +863,14 @@ func _build_height_bar() -> void:
 # buttons stay in the top-right pill in every layout (they are menu
 # buttons, not controllers). Positions were mirrored/checked by hand so
 # no two controls overlap in any preset.
+# Aim stick moved right 2026-12-06 (Vijay): +40 px in Default and
+# Compact, +30 px in Left-handed — in Left-handed the button column
+# sits 39 px to the stick's right, so +40 would overlap it by 1 px;
+# +30 keeps a 9 px gap. The move stick is untouched in all layouts.
 const CONTROLLER_LAYOUTS := {
 	GameData.LAYOUT_DEFAULT: {
 		"move": [Control.PRESET_BOTTOM_LEFT, Vector2(90, -240), Vector2(150, 150)],
-		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-340, -240), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-300, -240), Vector2(150, 150)],
 		"grenade": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -260), Vector2(72, 72)],
 		"switch": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -180), Vector2(72, 72)],
 		"reload": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -340), Vector2(72, 72)],
@@ -798,7 +878,7 @@ const CONTROLLER_LAYOUTS := {
 	},
 	GameData.LAYOUT_LEFT_HANDED: {
 		"move": [Control.PRESET_BOTTOM_RIGHT, Vector2(-240, -240), Vector2(150, 150)],
-		"aim": [Control.PRESET_BOTTOM_LEFT, Vector2(190, -240), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_LEFT, Vector2(220, -240), Vector2(150, 150)],
 		"grenade": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -260), Vector2(72, 72)],
 		"switch": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -180), Vector2(72, 72)],
 		"reload": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -340), Vector2(72, 72)],
@@ -806,7 +886,7 @@ const CONTROLLER_LAYOUTS := {
 	},
 	GameData.LAYOUT_COMPACT: {
 		"move": [Control.PRESET_BOTTOM_LEFT, Vector2(150, -210), Vector2(150, 150)],
-		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-400, -210), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-360, -210), Vector2(150, 150)],
 		"grenade": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -230), Vector2(72, 72)],
 		"switch": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -150), Vector2(72, 72)],
 		"reload": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -310), Vector2(72, 72)],
@@ -943,39 +1023,13 @@ func _build_touch_controls() -> void:
 	g.ping_button.pressed.connect(g._on_ping_pressed)
 	g.hud.add_child(g.ping_button)
 
-	# QA-067 (v3.6): the buttons are gohud GoIconButtons now —
-	# icon-only (chart = scoreboard, pause = pause), 56x56 px each,
-	# sitting in the slim top-right pill from _build_hud. The old
-	# text buttons ("SCORE" 96 px + "II") needed the big QA-057
-	# panel around them; the icons are the whole point of the
-	# compact corner. touch_peers links the two side by side, so
-	# one's widened hit area never swallows the other's tap
-	# (GoIconButton doc). keyboard_focus is OFF: a clicked HUD
-	# button must not keep keyboard focus, or Space/Enter would
-	# re-press it mid-match instead of reaching the game.
-	# Handlers unchanged (_on_score_pressed / _toggle_pause).
-	g.score_button = GoIconButton.new()
-	(g.score_button as GoIconButton).visual_size = 56
-	(g.score_button as GoIconButton).icon_name = GoIconSet.CHART
-	(g.score_button as GoIconButton).keyboard_focus = false
-	g.score_button.focus_mode = Control.FOCUS_NONE
-	g.score_button.tooltip_text = "Scoreboard"
-	g.score_button.pressed.connect(g._on_score_pressed)
-	g._topright_btn_row.add_child(g.score_button)
-
-	g.pause_button = GoIconButton.new()
-	(g.pause_button as GoIconButton).visual_size = 56
-	# QA-137: the pause button is the kit's pause art (the GoIconButton
-	# `art` property makes the picture the whole button and darkens
-	# it while pressed). The kit's pause icon replaces the gohud glyph.
-	(g.pause_button as GoIconButton).art = g.HUD_TEX_BTN_PAUSE
-	(g.pause_button as GoIconButton).keyboard_focus = false
-	g.pause_button.focus_mode = Control.FOCUS_NONE
-	g.pause_button.tooltip_text = "Pause"
-	g.pause_button.pressed.connect(g._toggle_pause)
-	g._topright_btn_row.add_child(g.pause_button)
-	(g.score_button as GoIconButton).touch_peers = [g.pause_button]
-	(g.pause_button as GoIconButton).touch_peers = [g.score_button]
+	# HUD rework (2026-12-06): the SCORE (stats) and pause buttons
+	# are built in _build_hud now, as the mockup's own icon art —
+	# nothing is created here any more. (The old code built two
+	# GoIconButtons into g._topright_btn_row, which no longer
+	# exists.) apply_controller_layout() below still runs, since
+	# the move stick, aim stick and grenade/switch/reload buttons
+	# still obey the layout setting.
 	# Position the sticks + action buttons from the controller-layout
 	# table (GameData.controller_layout) — Default on a fresh build.
 	apply_controller_layout()

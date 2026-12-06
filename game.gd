@@ -93,7 +93,6 @@ const HUD_TEX_BTN_RELOAD: Texture2D = preload("res://assets/user_assets_v3/hud/h
 const HUD_TEX_BTN_WEAPON: Texture2D = preload("res://assets/user_assets_v3/hud/hud_button_weapon.png")
 const HUD_TEX_BTN_WEAPON_SWITCH: Texture2D = preload("res://assets/user_assets_v3/hud/hud_button_weapon_switch.png")
 const HUD_TEX_BTN_PAUSE: Texture2D = preload("res://assets/ui_polish/pause_button.svg")
-const HUD_TEX_MESSAGE_BOX: Texture2D = preload("res://assets/user_assets_v3/hud/hud_message_box.png")
 # QA-119 (v3.11): Thunder Strike bolt art (user's power-up effects pack).
 # QA-114 (v3.9): colour-coded climbing routes — WEST (left third),
 # CENTRE (middle third), EAST (right third). Same colours on the
@@ -179,8 +178,12 @@ var switch_button: Button
 var reload_button: Button # v2.4
 var pause_button: Button
 var score_button: Button
-var _topright_btn_row: HBoxContainer # QA-057: SCORE + pause live in the top-right panel
 var hint_label: Label
+# HUD rework (2026-12-06): top-right icon buttons + weapon panel.
+# The panel itself is the weapon switcher (tap it for next weapon);
+# the slot frames and the green + button were removed.
+var _hud_weapon_panel: Button # long-frame weapon panel (ammo chip replacement)
+var _hud_grenade_icon: TextureRect # grenade glyph inside the weapon panel
 var bullet_pool: BulletPool # v2.4: pooled bullets
 var shooting_sync: ShootingSync # v2.4: host-side fire-rate/ammo validation
 var skyfall_builder: SkyfallBuilder # QA-139 (v3.15): Skyfall map building (was game.gd)
@@ -1487,6 +1490,16 @@ func _on_grenade_pressed() -> void:
 
 func _on_switch_pressed() -> void:
 	game_touch._on_switch_pressed()
+
+
+# HUD rework (2026-12-06): tapping the weapon panel cycles to the
+# next weapon, through the same switch path as the switch button
+# (mag memory, reload refund, dip). The slot frames and the prev
+# arrow are gone, so there is no direct-select handler any more.
+func _on_weapon_next_pressed() -> void:
+	var lp = game_hud._get_local_player()
+	if lp != null:
+		lp.select_next_weapon()
 
 
 func _on_ping_pressed() -> void:

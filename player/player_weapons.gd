@@ -272,6 +272,43 @@ func ammo_reserve() -> int:
 	return int(p._reserve.get(p.weapon, -1))
 
 
+func select_weapon(wid: int) -> void:
+	# HUD direct-select (weapon panel arrows / slots): same switch
+	# path as switch_weapon, but to a chosen weapon instead of the
+	# next one. Same guards, mag memory, reload refund, dip, sound.
+	if not p.alive or not owned_weapons().has(wid):
+		return
+	if wid == p.weapon:
+		return
+	p._mag_memory[p.weapon] = p.mag_ammo
+	_refund_reload()
+	p.weapon = wid
+	p.mag_ammo = int(p._mag_memory.get(wid, int(p.WEAPONS[wid]["mag"])))
+	p.reloading = false
+	p.weapon_state = WeaponState.READY
+	p._weapon_angle_offset = float(p.player_visuals.WEAPON_ARM_ANGLE.get(wid, 0.0))
+	p._switch_dip_timer = 0.15
+	var game_sw = p.get_game_node()
+	if game_sw != null:
+		game_sw.consume_aim_fire_edge()
+	p._update_gun_texture()
+	p._play_sound("click")
+
+
+func select_next() -> void:
+	if not p.alive or owned_weapons().size() <= 1:
+		return
+	var owned: Array = owned_weapons()
+	select_weapon(int(owned[(owned.find(p.weapon) + 1) % owned.size()]))
+
+
+func select_prev() -> void:
+	if not p.alive or owned_weapons().size() <= 1:
+		return
+	var owned: Array = owned_weapons()
+	select_weapon(int(owned[(owned.find(p.weapon) - 1 + owned.size()) % owned.size()]))
+
+
 func switch_weapon() -> void:
 	if not p.alive or owned_weapons().size() <= 1:
 		return
