@@ -32,15 +32,24 @@ const BTN_SETTINGS_TEX: Texture2D = preload("res://assets/ui/btn_settings.png")
 # Layout rects (1280x720 screen). Button slices are 1192 px wide; at
 # 360 px wide each keeps its own aspect: practice 234->71, lan
 # 224->68, custom 217->66, settings 195->59. Stacked on the right,
-# 12 px gaps, vertically centred (210..510). Buttons sit at x=916:
-# their right edge is 1276, a 4 px margin — that is the furthest
-# right they can go without clipping (a 30 px shift would push the
-# edge to 1294, off the screen). Logo 619x241 at 380 wide -> 148
+# 12 px gaps, vertically centred (210..510). The buttons are
+# RIGHT-ANCHORED (see DESIGN_W): at 1280 their right edge is 1276,
+# a 4 px margin, and the same 4 px margin holds at any wider screen
+# (at 1600 the edge is 1596). Logo 619x241 at 380 wide -> 148
 # tall, top-left (16,14). Profile card (32,454,391,199) — 15%
 # smaller than the v2 (16,470,460,234) and shifted right 16 / up 16;
 # its contents are scaled by PROFILE_SCALE below. Icons 56x56 at
 # y=26: gear 1090, stats 1154, power 1218 (8 px gaps, 6 px margin
-# to the right edge).
+# to the right edge — also right-anchored, so at 1600 the power
+# button's right edge is 1594).
+const DESIGN_W := 1280.0 # home page layout is designed at 1280x720.
+# The four buttons and the three top-right icons are RIGHT-ANCHORED
+# (anchor_left/right = 1.0, negative offsets from the right edge —
+# see _texture_button / _icon_button): their right edges keep the
+# design margins (buttons 4 px, icons 6 px) at ANY screen width, so
+# on a wider phone they sit at the right edge instead of floating
+# inside with a gap. At 1280x720 the rects are unchanged. The logo
+# and profile card stay left-anchored.
 const LOGO_RECT := Rect2(16, 14, 380, 148)
 const BTN_PRACTICE_RECT := Rect2(916, 210, 360, 71)
 const BTN_LAN_RECT := Rect2(916, 293, 360, 68)
@@ -122,29 +131,29 @@ func _build_menu() -> void:
 	# Four buttons on the right (sliced from Vijay's buttons image,
 	# white background removed) — real TextureButtons wired to the
 	# same handlers the old text buttons used.
-	var practice_btn := _texture_button(BTN_PRACTICE_RECT, BTN_PRACTICE_TEX)
+	var practice_btn := _texture_button(BTN_PRACTICE_RECT, BTN_PRACTICE_TEX, true)
 	practice_btn.pressed.connect(_start_solo_practice)
 	root.add_child(practice_btn)
-	var lan_btn := _texture_button(BTN_LAN_RECT, BTN_LAN_TEX)
+	var lan_btn := _texture_button(BTN_LAN_RECT, BTN_LAN_TEX, true)
 	lan_btn.pressed.connect(_on_lan_pressed)
 	root.add_child(lan_btn)
-	var custom_btn := _texture_button(BTN_CUSTOM_RECT, BTN_CUSTOM_TEX)
+	var custom_btn := _texture_button(BTN_CUSTOM_RECT, BTN_CUSTOM_TEX, true)
 	custom_btn.pressed.connect(_on_custom_pressed)
 	root.add_child(custom_btn)
-	var settings_btn := _texture_button(BTN_SETTINGS_RECT, BTN_SETTINGS_TEX)
+	var settings_btn := _texture_button(BTN_SETTINGS_RECT, BTN_SETTINGS_TEX, true)
 	settings_btn.pressed.connect(_on_settings_pressed)
 	root.add_child(settings_btn)
 	# Real profile card bottom-left (live values; tap opens the
 	# customization panel, where the name/portrait edit lives).
 	_build_profile_card(root)
 	# Top-right icon buttons (real gohud icons, not drawn art).
-	var gear_btn := _icon_button(ICON_GEAR_RECT, "settings")
+	var gear_btn := _icon_button(ICON_GEAR_RECT, "settings", true)
 	gear_btn.pressed.connect(_on_settings_pressed)
 	root.add_child(gear_btn)
-	var stats_btn := _icon_button(ICON_STATS_RECT, "chart")
+	var stats_btn := _icon_button(ICON_STATS_RECT, "chart", true)
 	stats_btn.pressed.connect(_on_stats_pressed)
 	root.add_child(stats_btn)
-	var power_btn := _icon_button(ICON_POWER_RECT, "power")
+	var power_btn := _icon_button(ICON_POWER_RECT, "power", true)
 	power_btn.pressed.connect(_on_power_pressed)
 	root.add_child(power_btn)
 	_build_quit_overlay(root)
@@ -180,15 +189,30 @@ func _press_anim(b: Control, pressed: bool) -> void:
 # A real button showing Vijay's sliced button art: the texture IS
 # the button (text, icon and frame are drawn in it), so no text and
 # no stylebox — the TextureButton's own rect is the hit area.
-func _texture_button(rect: Rect2, tex: Texture2D) -> TextureButton:
+# right_anchor: anchor the button to the screen's right edge instead
+# of the left — the right margin is taken from the design rect
+# (DESIGN_W - rect.end.x), so the 1280x720 rect is unchanged and the
+# button follows the right edge on wider screens. The LAN screen
+# buttons use the default (left-anchored) and are unaffected.
+# pivot_offset is size-relative, so the press animation still pivots
+# on the button's centre either way.
+func _texture_button(rect: Rect2, tex: Texture2D, right_anchor: bool = false) -> TextureButton:
 	var b := TextureButton.new()
 	b.texture_normal = tex
 	b.focus_mode = Control.FOCUS_NONE
-	b.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	b.offset_left = rect.position.x
-	b.offset_top = rect.position.y
-	b.offset_right = rect.position.x + rect.size.x
-	b.offset_bottom = rect.position.y + rect.size.y
+	if right_anchor:
+		var margin := DESIGN_W - rect.end.x
+		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		b.offset_left = -(rect.size.x + margin)
+		b.offset_top = rect.position.y
+		b.offset_right = -margin
+		b.offset_bottom = rect.position.y + rect.size.y
+	else:
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.offset_left = rect.position.x
+		b.offset_top = rect.position.y
+		b.offset_right = rect.position.x + rect.size.x
+		b.offset_bottom = rect.position.y + rect.size.y
 	b.ignore_texture_size = true
 	b.stretch_mode = TextureButton.STRETCH_SCALE
 	b.pivot_offset = rect.size * 0.5
@@ -200,18 +224,27 @@ func _texture_button(rect: Rect2, tex: Texture2D) -> TextureButton:
 # A small square button with a gohud icon (settings / chart /
 # power). Own minimal stylebox (6 px margins) so the icon fills the
 # button — the shared _style_button has 20 px side margins, which
-# would shrink a 56 px icon to a sliver.
-func _icon_button(rect: Rect2, icon_name: String) -> Button:
+# would shrink a 56 px icon to a sliver. right_anchor works as in
+# _texture_button (design margin from the rect).
+func _icon_button(rect: Rect2, icon_name: String, right_anchor: bool = false) -> Button:
 	var b := Button.new()
 	b.text = ""
 	b.icon = m._gohud_icon(icon_name)
 	b.expand_icon = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	b.offset_left = rect.position.x
-	b.offset_top = rect.position.y
-	b.offset_right = rect.position.x + rect.size.x
-	b.offset_bottom = rect.position.y + rect.size.y
+	if right_anchor:
+		var margin := DESIGN_W - rect.end.x
+		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		b.offset_left = -(rect.size.x + margin)
+		b.offset_top = rect.position.y
+		b.offset_right = -margin
+		b.offset_bottom = rect.position.y + rect.size.y
+	else:
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.offset_left = rect.position.x
+		b.offset_top = rect.position.y
+		b.offset_right = rect.position.x + rect.size.x
+		b.offset_bottom = rect.position.y + rect.size.y
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.07, 0.12, 0.20, 0.95)
 	normal.border_color = Color(0.24, 0.56, 0.71, 0.8)

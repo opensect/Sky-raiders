@@ -87,8 +87,21 @@ const LAN_FORM_INSET := 40
 # no baked art shows around it.
 const LAN_TITLE_RECT := Rect2(12, 8, 445, 86)
 const LAN_NOTE_RECT := Rect2(70, 98, 480, 36)
-const LAN_IP_BAR_RECT := Rect2(575, 28, 565, 46)
+# IP bar: centred in the gap between the title (ends x=457) and
+# REFRESH (starts 130 px from the right edge) — gap centre is
+# 163.5 px right of the screen centre, so x=521 at 1280 (was 575,
+# which sat 118 px off the title and only 10 px off REFRESH).
+# Placed with _place_group, so it stays centred in that gap at
+# any width instead of drifting to one side.
+const LAN_IP_BAR_RECT := Rect2(521, 28, 565, 46)
 const LAN_REFRESH_RECT := Rect2(1150, 24, 118, 47)
+# The two panels form one centred group 1167 px wide (602 + 24 px
+# gap + 541) — placed with _place_group, so the outer left/right
+# margins stay equal at any width (56/57 at 1280, 216/217 at
+# 1600) while the gap, the panel sizes and every inner rect stay
+# exactly where they are relative to their panel. The bottom row
+# (BACK / CANCEL / status / Online) is placed with the same group
+# so it stays aligned under the panels.
 const LAN_CREATE_PANEL_RECT := Rect2(56, 136, 602, 500)
 const LAN_JOIN_PANEL_RECT := Rect2(682, 136, 541, 500)
 const LAN_CREATE_FORM_RECT := Rect2(96, 224, 522, 272)
@@ -98,6 +111,10 @@ const LAN_BACK_RECT := Rect2(56, 646, 124, 46)
 const LAN_CANCEL_RECT := Rect2(190, 646, 118, 45)
 const LAN_ONLINE_RECT := Rect2(1085, 648, 140, 41)
 const LAN_STATUS_RECT := Rect2(320, 646, 750, 46)
+# Design screen centre (1280x720): _place_group anchors a rect
+# to the screen centre, so its design offsets are measured from
+# here and the rect is identical at 1280.
+const GROUP_CENTRE_X := 640.0
 
 
 func _init(owner) -> void:
@@ -114,20 +131,44 @@ func _place(c: Control, rect: Rect2) -> void:
 	c.offset_bottom = rect.position.y + rect.size.y
 
 
-func _tex_rect(tex: Texture2D, rect: Rect2) -> TextureRect:
+# Centred-group placement (LAN symmetry, Vijay): anchor the
+# control to the screen centre (anchor_left/right = 0.5) with
+# offsets measured from the design centre (GROUP_CENTRE_X). At
+# 1280 the rect is identical to the design value; on a wider
+# screen the whole group shifts right by (W - 1280) / 2, so the
+# outer margins stay equal and the gap never changes. Top and
+# bottom are unchanged (anchor_top/bottom = 0).
+func _place_group(c: Control, rect: Rect2) -> void:
+	c.anchor_left = 0.5
+	c.anchor_right = 0.5
+	c.anchor_top = 0.0
+	c.anchor_bottom = 0.0
+	c.offset_left = rect.position.x - GROUP_CENTRE_X
+	c.offset_top = rect.position.y
+	c.offset_right = rect.position.x - GROUP_CENTRE_X + rect.size.x
+	c.offset_bottom = rect.position.y + rect.size.y
+
+
+func _tex_rect(tex: Texture2D, rect: Rect2, group: bool = false) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = tex
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_SCALE
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(t, rect)
+	if group:
+		_place_group(t, rect)
+	else:
+		_place(t, rect)
 	return t
 
 
-func _abs_vbox(parent: Control, rect: Rect2, sep: int) -> VBoxContainer:
+func _abs_vbox(parent: Control, rect: Rect2, sep: int, group: bool = false) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", sep)
-	_place(v, rect)
+	if group:
+		_place_group(v, rect)
+	else:
+		_place(v, rect)
 	parent.add_child(v)
 	return v
 
@@ -282,11 +323,13 @@ func _build_multiplayer() -> void:
 	root.add_child(note)
 
 	# Your-IP bar top-centre (wifi icon + the live IP label).
+	# Centred in the gap between the title and REFRESH (see
+	# LAN_IP_BAR_RECT) — _place_group keeps it there at any width.
 	# The text is set by _update_my_ip_label (real current Wi-Fi
 	# IP from LanDiscovery — never a hardcoded address).
 	var ip_bar := PanelContainer.new()
 	ip_bar.add_theme_stylebox_override("panel", _lan_pill_stylebox())
-	_place(ip_bar, LAN_IP_BAR_RECT)
+	_place_group(ip_bar, LAN_IP_BAR_RECT)
 	var ip_row := HBoxContainer.new()
 	ip_row.add_theme_constant_override("separation", 8)
 	ip_bar.add_child(ip_row)
@@ -308,13 +351,15 @@ func _build_multiplayer() -> void:
 	root.add_child(ip_bar)
 
 	# REFRESH top-right (sliced art) — re-scans for rooms.
-	var refresh_btn: TextureButton = m.menu_screens._texture_button(LAN_REFRESH_RECT, LAN_BTN_REFRESH_TEX)
+	# Right-anchored (12 px margin, same as the title's left
+	# margin) so it stays at the right edge at any width.
+	var refresh_btn: TextureButton = m.menu_screens._texture_button(LAN_REFRESH_RECT, LAN_BTN_REFRESH_TEX, true)
 	refresh_btn.pressed.connect(m._on_refresh_pressed)
 	root.add_child(refresh_btn)
 
 	# --- CREATE A ROOM panel (left) ---
-	root.add_child(_tex_rect(LAN_PANEL_CREATE_TEX, LAN_CREATE_PANEL_RECT))
-	var create_box := _abs_vbox(root, LAN_CREATE_FORM_RECT, 6)
+	root.add_child(_tex_rect(LAN_PANEL_CREATE_TEX, LAN_CREATE_PANEL_RECT, true))
+	var create_box := _abs_vbox(root, LAN_CREATE_FORM_RECT, 6, true)
 	_create_box = create_box
 	# (No sub-line under the header tab: the tab art already says
 	# "CREATE A ROOM", and the form must start below the tab's
@@ -417,6 +462,7 @@ func _build_multiplayer() -> void:
 	# gives tap feedback.
 	var create_btn: TextureButton = m.menu_screens._texture_button(LAN_CREATE_BTN_RECT, LAN_BTN_CREATE_TEX)
 	create_btn.pressed.connect(m._on_create_room_pressed)
+	_place_group(create_btn, LAN_CREATE_BTN_RECT)
 	root.add_child(create_btn)
 	m._on_private_toggled(GameData.room_private) # grey the password field out when Private starts off
 
@@ -432,8 +478,8 @@ func _build_multiplayer() -> void:
 	# is first in the form, so it lines up with the create form's
 	# first field (both forms start at y=224) and the rooms list
 	# takes the freed space.
-	root.add_child(_tex_rect(LAN_PANEL_JOIN_TEX, LAN_JOIN_PANEL_RECT))
-	var join_box := _abs_vbox(root, LAN_JOIN_FORM_RECT, 6)
+	root.add_child(_tex_rect(LAN_PANEL_JOIN_TEX, LAN_JOIN_PANEL_RECT, true))
+	var join_box := _abs_vbox(root, LAN_JOIN_FORM_RECT, 6, true)
 	_join_box = join_box
 	# QA-078: join by room code — the host reads the code out
 	# (it is on the lobby's host-IP chip) and a friend types it
@@ -498,13 +544,18 @@ func _build_multiplayer() -> void:
 	join_box.add_child(quick_btn)
 
 	# --- Bottom row: BACK / CANCEL / status / Online ---
+	# Placed with the panel group so they stay aligned under the
+	# panels at any width (BACK/CANCEL under the create panel's
+	# left edge, Online under the join panel's right edge).
 	# BACK and CANCEL both return to the main menu (the same
 	# behaviour the old Back button had).
 	var back_btn: TextureButton = m.menu_screens._texture_button(LAN_BACK_RECT, LAN_BTN_BACK_TEX)
 	back_btn.pressed.connect(func() -> void: m.menu_ui._click(); m.menu_ui._show_only(m._menu_panel))
+	_place_group(back_btn, LAN_BACK_RECT)
 	root.add_child(back_btn)
 	var cancel_btn: TextureButton = m.menu_screens._texture_button(LAN_CANCEL_RECT, LAN_BTN_CANCEL_TEX)
 	cancel_btn.pressed.connect(func() -> void: m.menu_ui._click(); m.menu_ui._show_only(m._menu_panel))
+	_place_group(cancel_btn, LAN_CANCEL_RECT)
 	root.add_child(cancel_btn)
 	m._status = Label.new()
 	m._status.text = ""
@@ -514,11 +565,11 @@ func _build_multiplayer() -> void:
 	m._status.add_theme_font_override("font", m.FONT_BODY)
 	m._status.add_theme_font_size_override("font_size", 18)
 	m._status.add_theme_color_override("font_color", m.UI_FONT)
-	_place(m._status, LAN_STATUS_RECT)
+	_place_group(m._status, LAN_STATUS_RECT)
 	root.add_child(m._status)
 	# Online pill (sliced art); dimmed when this phone has no
 	# Wi-Fi IP. Refreshed here and on every open (see above).
-	m._mp_online = _tex_rect(LAN_PILL_ONLINE_TEX, LAN_ONLINE_RECT)
+	m._mp_online = _tex_rect(LAN_PILL_ONLINE_TEX, LAN_ONLINE_RECT, true)
 	root.add_child(m._mp_online)
 	# Private-room password prompt (hidden until a private room is
 	# joined — built last so it sits above everything else).
