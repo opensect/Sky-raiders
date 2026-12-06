@@ -776,6 +776,82 @@ func _build_height_bar() -> void:
 
 
 
+# Controller layout presets (GameData.controller_layout). Each entry maps
+# a control to [anchor preset, position, size] at the 1280x720 reference
+# (anchor offsets, so it scales with the stretch). Default = the v3.2
+# fixed layout. Left-handed mirrors it: the move stick goes right, the
+# aim stick goes left, and the grenade/switch/reload/ping column moves to
+# the left of the aim stick (touch routing swaps halves in game_touch.gd).
+# Compact pulls the sticks inward/up and tucks the button column closer
+# to the aim stick so less of the screen edge is covered. The score/pause
+# buttons stay in the top-right pill in every layout (they are menu
+# buttons, not controllers). Positions were mirrored/checked by hand so
+# no two controls overlap in any preset.
+const CONTROLLER_LAYOUTS := {
+	GameData.LAYOUT_DEFAULT: {
+		"move": [Control.PRESET_BOTTOM_LEFT, Vector2(90, -240), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-340, -240), Vector2(150, 150)],
+		"grenade": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -260), Vector2(72, 72)],
+		"switch": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -180), Vector2(72, 72)],
+		"reload": [Control.PRESET_BOTTOM_RIGHT, Vector2(-451, -340), Vector2(72, 72)],
+		"ping": [Control.PRESET_BOTTOM_RIGHT, Vector2(-535, -340), Vector2(72, 72)],
+	},
+	GameData.LAYOUT_LEFT_HANDED: {
+		"move": [Control.PRESET_BOTTOM_RIGHT, Vector2(-240, -240), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_LEFT, Vector2(190, -240), Vector2(150, 150)],
+		"grenade": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -260), Vector2(72, 72)],
+		"switch": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -180), Vector2(72, 72)],
+		"reload": [Control.PRESET_BOTTOM_LEFT, Vector2(379, -340), Vector2(72, 72)],
+		"ping": [Control.PRESET_BOTTOM_LEFT, Vector2(463, -340), Vector2(72, 72)],
+	},
+	GameData.LAYOUT_COMPACT: {
+		"move": [Control.PRESET_BOTTOM_LEFT, Vector2(150, -210), Vector2(150, 150)],
+		"aim": [Control.PRESET_BOTTOM_RIGHT, Vector2(-400, -210), Vector2(150, 150)],
+		"grenade": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -230), Vector2(72, 72)],
+		"switch": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -150), Vector2(72, 72)],
+		"reload": [Control.PRESET_BOTTOM_RIGHT, Vector2(-490, -310), Vector2(72, 72)],
+		"ping": [Control.PRESET_BOTTOM_RIGHT, Vector2(-570, -310), Vector2(72, 72)],
+	},
+}
+
+
+# Repositions the sticks and the action buttons from the layout table
+# for the current GameData.controller_layout. Called at the end of
+# _build_touch_controls and whenever the layout changes, so the setting
+# applies without rebuilding the HUD. An unknown layout falls back to
+# Default (GameData.normalize_controller_layout).
+func apply_controller_layout() -> void:
+	var layout: int = GameData.normalize_controller_layout(GameData.controller_layout)
+	var table: Dictionary = CONTROLLER_LAYOUTS.get(layout, CONTROLLER_LAYOUTS[GameData.LAYOUT_DEFAULT])
+	_position_control(g.move_stick, table.get("move"))
+	_position_control(g.aim_stick, table.get("aim"))
+	_position_control(g.grenade_button, table.get("grenade"))
+	_position_control(g.switch_button, table.get("switch"))
+	_position_control(g.reload_button, table.get("reload"))
+	_position_control(g.ping_button, table.get("ping"))
+
+
+func _position_control(c: Control, spec) -> void:
+	if c == null or spec == null:
+		return
+	var arr: Array = spec
+	c.set_anchors_preset(int(arr[0]))
+	# Set the OFFSETS directly, not position/size: position/size are
+	# interpreted against the parent size when the control is already
+	# in the tree, which mis-computes them for anchored controls
+	# (the stick ended up at y=-240, off-screen, instead of y=480).
+	# Offsets are always anchor-relative, so they are correct
+	# whenever the control is (re)positioned.
+	var pos: Vector2 = arr[1]
+	var sz: Vector2 = arr[2]
+	c.offset_left = pos.x
+	c.offset_top = pos.y
+	c.offset_right = pos.x + sz.x
+	c.offset_bottom = pos.y + sz.y
+	if c is Button:
+		(c as Button).custom_minimum_size = sz
+
+
 func _build_touch_controls() -> void:
 	# v3.2 (CONTROLS_CHANGE.md): fixed layout, no left-handed mirror
 	# any more — the FIRE button it mirrored with is gone. Move stick
@@ -788,9 +864,7 @@ func _build_touch_controls() -> void:
 	# the RELOAD/GRENADE/WEAPON column (x 810-920) by 20 px.
 	g.move_stick = g.JOYSTICK_SCRIPT.new()
 	g.move_stick.name = "MoveStick"
-	g.move_stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	g.move_stick.position = Vector2(90, -240)
-	g.move_stick.size = Vector2(150, 150)
+	# Position comes from apply_controller_layout() (layout table).
 	g.hud.add_child(g.move_stick)
 
 	# v3.2: the aim stick is back at the bottom-right (it moved left in
@@ -800,9 +874,7 @@ func _build_touch_controls() -> void:
 	g.aim_stick = g.JOYSTICK_SCRIPT.new()
 	g.aim_stick.name = "AimStick"
 	g.aim_stick.is_aim = true
-	g.aim_stick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	g.aim_stick.position = Vector2(-340, -240)
-	g.aim_stick.size = Vector2(150, 150)
+	# Position comes from apply_controller_layout() (layout table).
 	g.hud.add_child(g.aim_stick)
 
 	# v2.2: no JUMP button. Pushing the left stick up jumps; holding it up
@@ -827,8 +899,7 @@ func _build_touch_controls() -> void:
 	g.grenade_button.icon = g.HUD_TEX_BTN_GRENADE
 	g.grenade_button.expand_icon = true
 	g.grenade_button.custom_minimum_size = Vector2(72, 72)
-	g.grenade_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	g.grenade_button.position = Vector2(-451, -260)
+	# Position comes from apply_controller_layout() (layout table).
 	g.grenade_button.pressed.connect(g._on_grenade_pressed)
 	g.hud.add_child(g.grenade_button)
 
@@ -841,8 +912,7 @@ func _build_touch_controls() -> void:
 	g.switch_button.icon = g.HUD_TEX_BTN_WEAPON_SWITCH
 	g.switch_button.expand_icon = true
 	g.switch_button.custom_minimum_size = Vector2(72, 72)
-	g.switch_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	g.switch_button.position = Vector2(-451, -180)
+	# Position comes from apply_controller_layout() (layout table).
 	g.switch_button.pressed.connect(g._on_switch_pressed)
 	g.hud.add_child(g.switch_button)
 
@@ -854,8 +924,7 @@ func _build_touch_controls() -> void:
 	g.reload_button.icon = g.HUD_TEX_BTN_RELOAD
 	g.reload_button.expand_icon = true
 	g.reload_button.custom_minimum_size = Vector2(72, 72)
-	g.reload_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	g.reload_button.position = Vector2(-451, -340)
+	# Position comes from apply_controller_layout() (layout table).
 	g.reload_button.pressed.connect(g._on_reload_pressed)
 	g.hud.add_child(g.reload_button)
 
@@ -870,8 +939,7 @@ func _build_touch_controls() -> void:
 	g.ping_button.text = "PING"
 	_style_simple_button(g.ping_button)
 	g.ping_button.custom_minimum_size = Vector2(72, 72)
-	g.ping_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	g.ping_button.position = Vector2(-535, -340)
+	# Position comes from apply_controller_layout() (layout table).
 	g.ping_button.pressed.connect(g._on_ping_pressed)
 	g.hud.add_child(g.ping_button)
 
@@ -908,6 +976,9 @@ func _build_touch_controls() -> void:
 	g._topright_btn_row.add_child(g.pause_button)
 	(g.score_button as GoIconButton).touch_peers = [g.pause_button]
 	(g.pause_button as GoIconButton).touch_peers = [g.score_button]
+	# Position the sticks + action buttons from the controller-layout
+	# table (GameData.controller_layout) — Default on a fresh build.
+	apply_controller_layout()
 
 
 # QA-070 (v3.6): SIMPLE button style — plain flat buttons, not

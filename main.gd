@@ -44,13 +44,13 @@ var _room_status: String = "lobby" # "lobby" while waiting, "playing" in a match
 var _menu_panel: PanelContainer
 var _custom_panel: PanelContainer
 var _settings_panel: PanelContainer
+var _stats_panel: PanelContainer
 var _mp_panel: PanelContainer
+var _mp_online: TextureRect # LAN screen "Online" pill (sliced art); dimmed when no Wi-Fi IP
 var _lobby_panel: PanelContainer
 var _host_buttons: VBoxContainer
 var _status: Label
 var _my_ip_label: Label
-var _ip_input: LineEdit
-var _join_password_input: LineEdit
 var _room_name_input: LineEdit
 var _room_password_input: LineEdit
 var _private_check: CheckButton
@@ -87,7 +87,10 @@ var _map_buttons: Array = []
 var _mode_buttons: Array = []
 var _limit_buttons: Array = []
 var _time_buttons: Array = []
-var _max_buttons: Array = []
+var _max_buttons: Array = [] # (old selector — the stepper replaced it; kept so nothing else breaks)
+var _max_value_label: Label # LAN stepper readout (v4.3 tweaks)
+var _max_minus_btn: Button # LAN stepper − (v4.3 tweaks)
+var _max_plus_btn: Button # LAN stepper + (v4.3 tweaks)
 var _create_mode_buttons: Array = [] # QA-098: mode pick on the create page
 var _color_buttons: Array = []
 var _portrait_tex: TextureRect
@@ -97,6 +100,7 @@ var _music_check: CheckButton
 var _sfx_check: CheckButton
 var _fps_check: CheckButton
 var _invert_check: CheckButton
+var _layout_option: OptionButton
 # Phase 4 — map vote (lobby): candidates on the ballot + vote counts.
 var _vote_candidates: Array = []
 var _vote_buttons: Array = []
@@ -188,6 +192,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_customize()
 	_build_settings()
+	_build_stats()
 	_build_multiplayer()
 	_build_lobby()
 	_show_only(_menu_panel)
@@ -209,10 +214,10 @@ func _ready() -> void:
 	_discovery.room_found.connect(_on_room_found)
 	_discovery.room_expired.connect(_on_room_expired)
 	# Reconnect hint: after a host disconnect, the game scene saved
-	# the host IP — prefill it so the player can rejoin in one tap.
+	# the host IP — point at the room list, since there is no IP
+	# field to prefill any more (simplified join, Vijay).
 	if GameData.last_host_ip != "":
-		_ip_input.text = GameData.last_host_ip
-		_set_status("Last host was " + GameData.last_host_ip + " — tap JOIN to reconnect, or pick a room below.")
+		_set_status("Last host was " + GameData.last_host_ip + " — tap REFRESH to look for it again, or host your own room.")
 	_update_my_ip_label()
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
@@ -474,6 +479,14 @@ func _build_settings() -> void:
 	return menu_screens._build_settings()
 
 
+func _build_stats() -> void:
+	return menu_screens._build_stats()
+
+
+func _refresh_stats() -> void:
+	return menu_screens._refresh_stats()
+
+
 func _slider_row(label_text: String, value: float, on_change: Callable, min_v: float = 0.0, max_v: float = 1.0) -> HBoxContainer:
 	return menu_screens._slider_row(label_text, value, on_change, min_v, max_v)
 
@@ -658,6 +671,10 @@ func _on_max_pressed(n: int) -> void:
 	return menu_lobby_setup._on_max_pressed(n)
 
 
+func _on_max_stepped(delta: int) -> void:
+	return menu_lobby_setup._on_max_stepped(delta)
+
+
 func _refresh_max_buttons() -> void:
 	return menu_lobby_setup._refresh_max_buttons()
 
@@ -688,10 +705,6 @@ func _server_port() -> int:
 
 func _create_room() -> bool:
 	return menu_net._create_room()
-
-
-func _on_join_pressed() -> void:
-	return menu_net._on_join_pressed()
 
 
 func _on_quick_match_pressed() -> void:
@@ -837,7 +850,7 @@ func _process(delta: float) -> void:
 			_close_peer()
 			_peer = null
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-			_set_status("Could not connect - check the Wi-Fi and IP, then try again. Tap JOIN to retry.")
+			_set_status("Could not connect — check the Wi-Fi, then tap the room again to retry.")
 	if _menu_net_test:
 		_update_menu_nettest(delta)
 	if _flow_test:

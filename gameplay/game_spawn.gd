@@ -9,10 +9,12 @@ extends RefCounted
 
 
 var g # the owner (game.gd)
+var spawn_points: SpawnPoints # spawn-point geometry queries (see spawn_points.gd)
 
 
 func _init(owner) -> void:
 	g = owner
+	spawn_points = SpawnPoints.new(owner)
 
 
 func obtain_bullet() -> Node:
@@ -31,8 +33,9 @@ func return_bullet(b: Node) -> void:
 
 
 func get_spawn_point(player_index: int) -> Vector2:
-	var spawns: Array = g.MAPS[g.map_id]["spawns"]
-	return spawns[(player_index - 1) % spawns.size()]
+	# Delegate — the geometry lives in SpawnPoints. Kept here
+	# because game.gd delegates to it.
+	return spawn_points.get_spawn_point(player_index)
 
 
 func next_damage_event_id() -> int:
@@ -43,110 +46,27 @@ func next_damage_event_id() -> int:
 
 
 func is_spawn_valid(pos: Vector2, exclude_peer: int) -> bool:
-	# Validated spawn (GAP-45, spec §17.7): inside the map, not
-	# overlapping solid geometry, and >150 px from any live enemy.
-	if pos.x < 40.0 or pos.y < 40.0 or pos.x > g.map_size.x - 40.0 or pos.y > g.map_size.y - 40.0:
-		return false
-	for child in g.players_node.get_children():
-		if child.peer_id == exclude_peer or not child.alive:
-			continue
-		if child.global_position.distance_to(pos) < PhysicsConfig.SPAWN_ENEMY_CLEARANCE:
-			return false
-	var cap := CapsuleShape2D.new()
-	cap.radius = 20.0 # QA-071b: 1.20x player capsule (was 17)
-	cap.height = 62.0 # QA-071b: 1.20x player capsule (was 52)
-	var q := PhysicsShapeQueryParameters2D.new()
-	q.shape = cap
-	q.transform = Transform2D(0.0, pos)
-	q.collision_mask = 1
-	q.collide_with_bodies = true
-	q.collide_with_areas = false
-	var space = g.get_world_2d().direct_space_state
-	return space.intersect_shape(q, 1).is_empty()
+	# Delegate — the geometry lives in SpawnPoints. Kept here
+	# because game.gd delegates to it.
+	return spawn_points.is_spawn_valid(pos, exclude_peer)
 
 
 func get_valid_spawn_point(player_index: int, exclude_peer: int, avoid_pos: Vector2 = Vector2.INF) -> Vector2:
-	# Try the player's own spawn first, then every other spawn in
-	# order; if none is valid, return INF and the caller retries
-	# (0.5 s) instead of teleporting into a wall or a camper.
-	# Phase 5 (TDM): spawns[0:6] are the left half (team 0) and
-	# spawns[6:12] the right half (team 1) — a team tries its own
-	# half first, then the other half, so teams never spawn
-	# interleaved. FFA keeps the old round-robin order.
-	# QA-063: avoid_pos (a stuck player's current spot) — a
-	# recovery must never drop the player back into the same trap.
-	# First pass skips spawns within 150 px of avoid_pos; if that
-	# leaves nothing, fall back to the old behaviour.
-	var spawns: Array = g.MAPS[g.map_id]["spawns"]
-	var n := spawns.size()
-	var start := (player_index - 1) % n
-	var order: Array = []
-	# QA-112 (v3.9): CTF respawns at the team's highest checkpoint
-	# (L1 base / L3 tunnel / L5 top / L7 arena), so a dead carrier
-	# does not climb the whole tower again. The checkpoint is tried
-	# first; if it is not valid (enemy camping it), the normal
-	# team-half order below runs instead.
-	if g.game_mode == 4:
-		var node = g.players_node.get_node_or_null(str(exclude_peer))
-		var team := (player_index - 1) % 2
-		if node != null and int(node.team) in [0, 1]:
-			team = int(node.team)
-		var cps: Array = g.MAPS[g.map_id].get("checkpoints", [])
-		var lvl = int(g._ctf_checkpoints.get(team, 0))
-		if lvl > 0 and lvl < cps.size():
-			var cp: Vector2 = (cps[lvl] as Array)[team]
-			if (avoid_pos == Vector2.INF or cp.distance_to(avoid_pos) >= 150.0) and is_spawn_valid(cp, exclude_peer):
-				return cp
-	if g.game_mode == 1 or g.game_mode == 4:
-		# QA-078: use the player's REAL team, not index parity —
-		# a lobby team pick can put a player on the other half
-		# from what their spawn index would suggest. Fall back to
-		# parity only when the node is not there yet (first spawn).
-		var team := (player_index - 1) % 2
-		var node = g.players_node.get_node_or_null(str(exclude_peer))
-		if node != null and int(node.team) in [0, 1]:
-			team = int(node.team)
-		var half_start := team * 6
-		for k in 6:
-			order.append(half_start + ((start - half_start + k) % 6))
-		for k in 6:
-			order.append((1 - team) * 6 + k)
-	else:
-		for k in n:
-			order.append((start + k) % n)
-	for idx in order:
-		var cand: Vector2 = spawns[int(idx)]
-		if avoid_pos != Vector2.INF and cand.distance_to(avoid_pos) < 150.0:
-			continue
-		if is_spawn_valid(cand, exclude_peer):
-			return cand
-	if avoid_pos != Vector2.INF:
-		for idx in order:
-			var cand2: Vector2 = spawns[int(idx)]
-			if is_spawn_valid(cand2, exclude_peer):
-				return cand2
-	return Vector2.INF
+	# Delegate — the geometry lives in SpawnPoints. Kept here
+	# because game.gd delegates to it.
+	return spawn_points.get_valid_spawn_point(player_index, exclude_peer, avoid_pos)
 
 
 func is_on_ice(pos: Vector2) -> bool:
-	# Ice zone (GAP-51, spec §18.A): the old ice map only — that
-	# map is deleted in v3.7 (QA-095), so no map has ice any more.
-	# Kept as a query (player.gd calls it) that always answers
-	# false; the friction/accel constants in physics_config.gd
-	# stay for reference. Do NOT re-add a map-id check here.
-	return false
+	# Delegate — the query lives in SpawnPoints. Kept here because
+	# game.gd delegates to it.
+	return spawn_points.is_on_ice(pos)
 
 
 func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
-	# Explosion wall obstruction (GAP-12, spec §10): a solid body
-	# between the blast and the player blocks the damage/knockback.
-	var space = g.get_world_2d().direct_space_state
-	var query := PhysicsRayQueryParameters2D.create(from, to, 1)
-	var hit: Dictionary = space.intersect_ray(query)
-	if hit.is_empty():
-		return true
-	var hit_pos: Vector2 = hit["position"]
-	return hit_pos.distance_to(from) >= from.distance_to(to) - 10.0
+	# Delegate — the geometry lives in SpawnPoints. Kept here
+	# because game.gd delegates to it.
+	return spawn_points.has_line_of_sight(from, to)
 
 
 func _spawn_player_node(data) -> Node:
@@ -196,6 +116,34 @@ func _retry_spawn_if_needed(delta: float) -> void:
 		g._spawn_retry_timer = 0.0
 		g._ready_announced = false
 		_announce_ready()
+
+
+func _update_join_timeout(delta: float) -> void:
+	# Moved here from GamePickups (SOLID: the join timeout is a
+	# connection/session concern, not a pickup one — it sits with
+	# the rest of the join flow: _announce_ready and
+	# _retry_spawn_if_needed). Behaviour unchanged.
+	if g.multiplayer.is_server() or g._join_failed or g.match_over:
+		return
+	if g.game_hud._get_local_player() != null:
+		return
+	g._join_timer += delta
+	# Spawn retries run every 2 s in _retry_spawn_if_needed; the
+	# timeout below is the last resort.
+	if g._join_timer >= g.JOIN_TIMEOUT:
+		# v3.2 QA-047: show the actual state instead of a generic
+		# message, so a Wi-Fi/IP problem can be told apart from a
+		# game bug: which IP was tried, whether ENet is up, whether
+		# the server answered anything, and how many players were seen.
+		var peer = g.multiplayer.multiplayer_peer
+		var enet_state := "no network peer"
+		if peer is ENetMultiplayerPeer:
+			enet_state = "ENet: " + str((peer as ENetMultiplayerPeer).get_connection_status())
+		g._show_error("Could not connect to %s.\n%s. Server answered: %s. Players seen: %d/8.\nCheck the Wi-Fi and IP, then tap Retry." % [
+			GameData.host_ip if GameData.host_ip != "" else "the host",
+			enet_state,
+			"yes" if g._server_answered else "no",
+			g.players_node.get_child_count()])
 
 
 func _do_spawn(pid: int, pname: String, color_idx: int, team_pref: int = -1) -> void:
@@ -374,6 +322,9 @@ func _on_peer_connected(id: int) -> void:
 	# the host's own player never appears on the client.
 	if g.multiplayer.is_server():
 		_send_all_players_to(id)
+		# Late joiners need the pickups too — one-shot spawn RPCs
+		# never reach a peer that connects afterwards.
+		g.game_pickups._send_all_pickups_to(id)
 
 
 func _on_peer_disconnected(id: int) -> void:

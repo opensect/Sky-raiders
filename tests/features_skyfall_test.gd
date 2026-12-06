@@ -442,19 +442,17 @@ func _ft_sf_c_path() -> Array:
 		11:
 			var bot = g.players_node.get_node_or_null("202")
 			var tapped11 := bool(lp.call("activate_slot", idx))
-			# QA-135: Wind Blast is a tornado now, not a shove — the
-			# tap must spawn the tornado at the bot and start the
-			# sweep on it (velocity is set by the victim's own
-			# physics next frame, so the sweep timer + tornado node
-			# are the synchronous proof; the throw-down is covered
-			# by FT-SF-WIND-THROW with a longer wait).
+			# Wind Blast is a tornado projectile now — it travels
+			# in the facing direction and reaches the bot 150 px
+			# away ~0.3 s after the tap, so the sweep is NOT a
+			# synchronous proof any more. The tornado node + the
+			# flash + the consumed slot are; the sweep and the
+			# throw-down are covered by FT-SF-WIND-THROW with a
+			# longer wait.
 			var torn_raw = g.get("_wind_tornado_node")
 			var torn_ok := torn_raw != null and is_instance_valid(torn_raw)
-			var sweep_t := 0.0
-			if bot != null:
-				sweep_t = float(bot.get("_wind_sweep_timer"))
-			ok = int(lp.get("_fx_flash_kind")) == 11 and kind not in lp.get("stored_boosts") and torn_ok and sweep_t > 0.0
-			detail = "tap=%s flash=%d tornado=%s sweep=%.2fs (want tornado + sweep > 0)" % [str(tapped11), int(lp.get("_fx_flash_kind")), str(torn_ok), sweep_t]
+			ok = int(lp.get("_fx_flash_kind")) == 11 and kind not in lp.get("stored_boosts") and torn_ok
+			detail = "tap=%s flash=%d tornado=%s (want tornado + flash 11 + slot consumed)" % [str(tapped11), int(lp.get("_fx_flash_kind")), str(torn_ok)]
 			if bot != null:
 				bot.queue_free()
 		12:
@@ -718,6 +716,10 @@ func _ft_sf_s_pu_target(kind: int, bot_y: float) -> void:
 	lp.position = Vector2(float(spot[0]), float(spot[1]))
 	lp.velocity = Vector2.ZERO
 	lp.sync_position = lp.position
+	# The Wind Blast tornado travels in the facing direction and
+	# the bot stands 150 px to the right — face right so the
+	# tornado travels toward it (WIND-THROW).
+	lp.facing = 1
 	lp.call("apply_powerup", kind)
 	if bot_y > -900.0:
 		g._do_spawn(202, "PathBot", 1, 1)
@@ -740,14 +742,14 @@ func _ft_sf_c_wind_no_target() -> Array:
 	var tapped := false
 	if idx >= 0:
 		tapped = bool(lp.call("activate_slot", idx))
-	var kept: bool = 11 in lp.get("stored_boosts")
-	# QA-135: read the tornado through a Variant + is_instance_valid
-	# — a typed Node2D assignment errors if the reference dangles
-	# (a freed tornado from an earlier step).
+	var consumed: bool = 11 not in lp.get("stored_boosts")
+	# Wind Blast is a tornado projectile now — it always fires on
+	# tap, even with no enemy around (it just travels and hits
+	# nothing). The old "no target, no fire" rule is gone.
 	var torn_raw = g.get("_wind_tornado_node")
 	var torn_ok := torn_raw != null and is_instance_valid(torn_raw)
-	var ok := not tapped and kept and not torn_ok
-	return [ok, "tap=%s slot kept=%s tornado=%s (want tap=false, kept, no tornado)" % [str(tapped), str(kept), str(torn_ok)]]
+	var ok := tapped and consumed and torn_ok
+	return [ok, "tap=%s slot consumed=%s tornado=%s (want tap=true, consumed, tornado)" % [str(tapped), str(consumed), str(torn_ok)]]
 
 
 func _ft_sf_s_thunder_no_target() -> void:
@@ -817,22 +819,32 @@ func _ft_sf_c_thunder_shield() -> Array:
 
 
 # QA-135: height exclusion — the enemy hovers 150 px above the
-# platform (jetpacking), so it is NOT on the platform surface and
-# its height is far outside the 60 px tolerance. Neither
-# power-up may fire; the slot is kept.
+# platform (jetpacking). Wind Blast is a projectile now, so the tap
+# still fires the tornado — but it travels at the player's height,
+# 150 px below the hovering enemy, and must NOT sweep them. The
+# slot is consumed; the bot stays where it is, unharmed. Thunder
+# (below) still keeps the old no-target rule.
 func _ft_sf_s_wind_height() -> void:
 	_ft_sf_s_pu_target(11, -150.0)
 
 
 func _ft_sf_c_wind_height() -> Array:
 	var lp = g.fire_test._ft_lp()
+	var bot = g.players_node.get_node_or_null("202")
 	var idx := int(lp.get("stored_boosts").find(11))
 	var tapped := false
 	if idx >= 0:
 		tapped = bool(lp.call("activate_slot", idx))
-	var kept: bool = 11 in lp.get("stored_boosts")
-	var ok := not tapped and kept
-	return [ok, "tap=%s slot kept=%s (want tap=false, kept — bot 150 px above the platform)" % [str(tapped), str(kept)]]
+	var consumed: bool = 11 not in lp.get("stored_boosts")
+	var torn_raw = g.get("_wind_tornado_node")
+	var torn_ok := torn_raw != null and is_instance_valid(torn_raw)
+	var sweep_t := 0.0
+	var by := -1.0
+	if bot != null:
+		sweep_t = float(bot.get("_wind_sweep_timer"))
+		by = float(bot.position.y)
+	var ok := tapped and consumed and torn_ok and sweep_t == 0.0
+	return [ok, "tap=%s slot consumed=%s tornado=%s bot sweep=%.2fs bot y=%.0f (want tap, consumed, tornado, sweep 0 — bot 150 px above the tornado's path)" % [str(tapped), str(consumed), str(torn_ok), sweep_t, by]]
 
 
 func _ft_sf_s_thunder_height() -> void:

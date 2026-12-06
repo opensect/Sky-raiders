@@ -311,7 +311,7 @@ func _spawn_skyfall_powerup(spot_idx: int) -> void:
 	# Spot index 100+ keeps power-ups out of the standard weapon
 	# spot timers (on_pickup_gone routes 100+ to the power-up timer).
 	g._test_powerup_spawns += 1
-	g.rpc("spawn_pickup_remote", pos, pname, kind, 100 + spot_idx)
+	g.game_pickups.spawn_pickup(pos, kind, 100 + spot_idx, pname)
 
 
 func _on_slot_pressed(idx: int) -> void:

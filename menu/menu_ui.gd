@@ -249,11 +249,13 @@ func _body_label(text: String, size: int = 18) -> Label:
 
 
 func _show_only(panel: PanelContainer) -> void:
-	for p in [m._menu_panel, m._custom_panel, m._settings_panel, m._mp_panel, m._lobby_panel]:
+	for p in [m._menu_panel, m._custom_panel, m._settings_panel, m._stats_panel, m._mp_panel, m._lobby_panel]:
 		if p != null:
 			p.visible = (p == panel)
 	if panel == m._menu_panel:
 		m._refresh_profile_card() # QA-078: stats may have changed after a match
+	if panel == m._stats_panel:
+		m._refresh_stats()
 
 
 func _click() -> void:

@@ -159,9 +159,9 @@ const MAPS := [
 		# QA-148: keep team starts in separated west/east halves. The
 		# old red spawn at x=1400 and blue spawn at x=1600 faced one
 		# another across the center shelf at round start.
-		"spawns": [Vector2(300, 1418), Vector2(600, 1418), Vector2(450, 1246), Vector2(850, 1246), Vector2(600, 906), Vector2(950, 736), Vector2(2700, 1418), Vector2(2400, 1418), Vector2(2550, 1246), Vector2(2150, 1246), Vector2(2200, 906), Vector2(2050, 736)],
+		"spawns": [Vector2(300, 1418), Vector2(600, 1418), Vector2(450, 1246), Vector2(850, 1246), Vector2(600, 906), Vector2(950, 736), Vector2(2780, 1418), Vector2(2550, 1418), Vector2(2550, 1246), Vector2(2150, 1246), Vector2(2200, 906), Vector2(2050, 736)],
 		"pickups": [Vector2(450, 1250), Vector2(2720, 1250), Vector2(1500, 1250), Vector2(1500, 910), Vector2(950, 740), Vector2(1400, 570)],
-		"powerup_spots": [[900, 1418, 8], [2200, 1418, 11], [1400, 906, 9]],
+		"powerup_spots": [[900, 1418, 8], [2300, 1418, 11], [1400, 906, 9]],
 		"decor": [["crate", 200, 1452], ["column", 1540, 1452], ["barrels", 2200, 1452], ["crate", 1450, 1110], ["crate", 2860, 1452], ["crate", 720, 1452], ["barrels", 2420, 1452], ["crate", 1390, 1452], ["crate", 940, 1110], ["crate", 690, 940], ["crate", 1040, 770], ["crate", 2690, 1452], ["crate", 2590, 1280], ["crate", 2090, 1110], ["crate", 2290, 940], ["crate", 2140, 770]],
 	},
 	{
@@ -198,7 +198,7 @@ const MAPS := [
 		"spawns": [Vector2(300, 1418), Vector2(250, 1246), Vector2(500, 1076), Vector2(750, 906), Vector2(950, 736), Vector2(1450, 1076), Vector2(2700, 1418), Vector2(2200, 1246), Vector2(2200, 1076), Vector2(2550, 906), Vector2(2650, 736), Vector2(1900, 1418)],
 		# Place the two upper weapon spots on the paired summit perches.
 		"pickups": [Vector2(600, 1422), Vector2(2910, 1422), Vector2(2600, 570), Vector2(1500, 1080), Vector2(2550, 910), Vector2(1150, 570)],
-		"powerup_spots": [[700, 1418, 8], [1600, 1076, 12], [2500, 906, 9]],
+		"powerup_spots": [[850, 1418, 8], [1600, 1076, 12], [2500, 906, 9]],
 		# Matched solid cover breaks the 1500 px sightline on the center
 		# deck; summit crates mirror one another and stay clear of loot.
 		"decor": [["palms", 400, 1452], ["palms", 2850, 1452], ["crate", 720, 1452], ["barrels", 1020, 1452], ["column", 1320, 1452], ["crate", 1620, 1452], ["barrels", 2220, 1452], ["column", 2520, 1452], ["crate", 2820, 1452], ["crate", 210, 1452], ["crate", 340, 1280], ["crate", 600, 1280], ["column", 1800, 1452], ["crate", 590, 1110], ["crate", 840, 940], ["crate", 1240, 600], ["crate", 2530, 600], ["crate", 1300, 940], ["crate", 2000, 940], ["crate", 1540, 1110], ["crate", 2290, 1280], ["crate", 2290, 1110], ["crate", 2640, 940], ["crate", 2740, 770], ["crate", 1990, 1452]],

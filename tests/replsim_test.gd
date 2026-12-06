@@ -44,6 +44,26 @@ var _repl_sim_kill_snaps_done: bool = false # QA-069: step 16 score snapshots al
 var _repl_sim_burst_pending: Array = [] # QA-068: step 17 snapshots held back, then delivered in bursts (Wi-Fi jitter)
 var _repl_sim_delayed: Array = [] # QA-073: step 18 snapshots held back 300 ms (delayed delivery)
 var _repl_sim_last_snap: Dictionary = {} # QA-073: step 18 last snapshot actually delivered (duplicate probe)
+# Phase 2 (LAN multiplayer upgrade): link simulator + scaling + R1/R2
+# harness state. The sim is one LinkSim per step (reset per config);
+# _link_seq is continuous across configs so the receiver's seq guard
+# never sees a fake gap (a reset to -1 would count ~seq as "lost").
+var _link: LinkSim = null
+var _link_cfg: int = 0
+var _link_seq: int = 20000
+var _link_stream_x: float = 0.0
+var _link_stream_y: float = 0.0
+var _link_target = null # player copy receiving the stream
+var _link_scale_phase: int = 0
+var _link_scale_n: int = 2
+var _link_scale_peers: Array = [] # peer ids spawned for scaling
+var _link_measure_t0: float = 0.0
+var _link_measure_sent0: int = 0
+var _link_measure_del0: int = 0
+var _link_baseline: Dictionary = {}
+var _link_r1_phase: int = 0
+var _link_r2_phase: int = 0
+var _link_r2_kills0: int = 0
 
 
 func _init(owner) -> void:
@@ -170,9 +190,27 @@ func _update_replsimtest(delta: float) -> void:
 				"peer_connected/disconnected + server_disconnected connected on server and shadow (want all true)")
 			# SIGNAL-PEER-CONNECTED: the recorded payloads came from
 			# the signal handler; delivering them must heal the shadow.
-			g.net_test._repl_sim_check("SIGNAL-PEER-CONNECTED", _repl_sim_sent.size() == 3,
-				"payloads recorded by the signal handler=%d (want 3: spawn x2 + list)" % _repl_sim_sent.size())
+			# _on_peer_connected now also re-sends the pickups, so
+			# count the player payloads and the pickup payloads apart.
+			var player_payloads := 0
+			var pickup_payloads := 0
+			for item in _repl_sim_sent:
+				if (item as Dictionary).get("kind", "") == "spawn_pickup_remote":
+					pickup_payloads += 1
+				else:
+					player_payloads += 1
+			g.net_test._repl_sim_check("SIGNAL-PEER-CONNECTED", player_payloads == 3,
+				"player payloads recorded by the signal handler=%d (want 3: spawn x2 + list)" % player_payloads)
+			var server_pickup_count: int = g.pickups_node.get_child_count()
+			g.net_test._repl_sim_check("SIGNAL-PICKUP-RESEND", pickup_payloads == server_pickup_count and pickup_payloads > 0,
+				"pickup payloads recorded=%d server pickups=%d (want equal, > 0)" % [pickup_payloads, server_pickup_count])
 			g.net_test._repl_sim_deliver_recorded()
+			var shadow_has_all_pickups := true
+			for child in g.pickups_node.get_children():
+				if _repl_sim_shadow.pickups_node.get_node_or_null(String(child.name)) == null:
+					shadow_has_all_pickups = false
+			g.net_test._repl_sim_check("SIGNAL-PICKUPS-HEALED", shadow_has_all_pickups,
+				"shadow holds every server pickup by name=%s (late joiner sees the weapons)" % shadow_has_all_pickups)
 			_repl_sim_shadow._update_hud(0.0)
 			g.net_test._repl_sim_check("SIGNAL-HEALS", _repl_sim_shadow.players_node.get_child_count() == 2 and _repl_sim_shadow.players_node.get_node_or_null("2") != null and _repl_sim_shadow.message_label.text != "Connecting..." and _repl_sim_shadow.message_label.text != "Starting...",
 				"shadow players=%d message='%s' (want 2, no waiting text)" % [_repl_sim_shadow.players_node.get_child_count(), _repl_sim_shadow.message_label.text])

@@ -253,12 +253,17 @@ func _on_touch_press(index: int, pos: Vector2) -> void:
 	# 1. GUI buttons (belt-and-braces: _unhandled_input means the GUI
 	#    already declined them, but a stray touch must never reach a
 	#    stick — return without routing).
-	# 2. Sticks by screen half (move left, aim right).
+	# 2. Sticks by screen half. Default/Compact put the move stick on
+	# the left half and the aim stick on the right; the Left-handed
+	# layout mirrors them (move right, aim left), so the halves swap
+	# too (GameData.controller_layout).
 	g._last_touch_msec = Time.get_ticks_msec() # QA-054: mouse-aim latch
 	if is_hud_control_pos(pos):
 		return
 	var vp = g.get_viewport().get_visible_rect().size
-	if pos.x < vp.x * 0.5:
+	var left_is_move: bool = GameData.controller_layout != GameData.LAYOUT_LEFT_HANDED
+	if (pos.x < vp.x * 0.5) == left_is_move:
+		# This half holds the move stick.
 		# press_touch() refuses if the stick already has a finger, so a
 		# second finger can never hijack the move stick.
 		if g.move_stick.press_touch(index, pos):

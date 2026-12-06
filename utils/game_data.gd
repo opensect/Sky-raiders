@@ -21,6 +21,25 @@ static var sfx_enabled: bool = true # QA-128: SFX mute toggle (settings)
 static var sensitivity: float = 1.0
 static var show_fps: bool = false # Phase 4: FPS counter in the HUD
 static var invert_aim: bool = false # Phase 4: flip the aim stick vertically
+# Controller layout presets (which side the sticks / action buttons sit
+# on). 0 = Default (move left, aim right), 1 = Left-handed (mirrored),
+# 2 = Compact (sticks + buttons pulled inward/up). The HUD positions
+# live in HudBuilder.CONTROLLER_LAYOUTS; touch routing swaps halves
+# for Left-handed (game_touch.gd). Saved in settings.cfg like the
+# other controls settings.
+const LAYOUT_DEFAULT := 0
+const LAYOUT_LEFT_HANDED := 1
+const LAYOUT_COMPACT := 2
+const LAYOUT_NAMES := ["Default", "Left-handed", "Compact"]
+static var controller_layout: int = LAYOUT_DEFAULT
+
+
+static func normalize_controller_layout(v: int) -> int:
+	# An unknown / out-of-range layout (e.g. a hand-edited save file)
+	# falls back to Default instead of breaking the HUD.
+	if v < LAYOUT_DEFAULT or v >= LAYOUT_NAMES.size():
+		return LAYOUT_DEFAULT
+	return v
 # v3.2: the FIRE button is gone (right stick aims and shoots), so its
 # size/side settings are removed. Old save files carry the stale keys
 # harmlessly - the loader never reads them any more.
@@ -165,6 +184,7 @@ static func save_settings() -> void:
 	cfg.set_value("controls", "sensitivity", sensitivity)
 	cfg.set_value("controls", "show_fps", show_fps)
 	cfg.set_value("controls", "invert_aim", invert_aim)
+	cfg.set_value("controls", "controller_layout", controller_layout)
 	cfg.set_value("stats", "matches", stat_matches)
 	cfg.set_value("stats", "wins", stat_wins)
 	cfg.set_value("stats", "kills", stat_kills)
@@ -186,6 +206,7 @@ static func load_settings() -> void:
 	sensitivity = float(cfg.get_value("controls", "sensitivity", sensitivity))
 	show_fps = bool(cfg.get_value("controls", "show_fps", show_fps))
 	invert_aim = bool(cfg.get_value("controls", "invert_aim", invert_aim))
+	controller_layout = normalize_controller_layout(int(cfg.get_value("controls", "controller_layout", controller_layout)))
 	stat_matches = int(cfg.get_value("stats", "matches", stat_matches))
 	stat_wins = int(cfg.get_value("stats", "wins", stat_wins))
 	stat_kills = int(cfg.get_value("stats", "kills", stat_kills))

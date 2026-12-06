@@ -90,6 +90,7 @@ const REVERSAL_GROUND := 1.0 # QA-141: reference has no reversal bonus (was 1.6)
 const REVERSAL_AIR := 1.0 # QA-141: reference has no reversal bonus (was 1.2)
 const DRAG_GROUND := 0.6 # QA-141 reference damping ln(1/0.55) = 0.598/s. The 8.0 value capped top speed at ~82 px/s: the headroom accel (rate = 3 x (300 - v)) cannot overcome 8.0 drag, so the player never reached the 300 top speed — restored.
 const DRAG_AIR := 0.6 # Same reference damping in the air (was 1.2).
+const IDLE_STOP_DRAG := 5.4 # Extra HORIZONTAL damping with no move input on the ground (player_movement.gd). On top of DRAG_GROUND 0.6 the total is 6.0/s, so a full-speed slide stops in ~10% of the old distance (~42 px instead of ~415 px, ~1.5 s instead of ~9 s). Vertical velocity is untouched, so jumping/falling feel is unchanged.
 const GRAVITY := 300.0
 const GRAVITY_THRUSTING := 50.0 # QA-141: reference owner gravity while thrusting (0,-50)
 const MAX_FALL := 600.0

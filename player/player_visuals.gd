@@ -9,6 +9,7 @@ extends RefCounted
 
 
 var p # the owner (player/player.gd)
+var powerup_fx: PowerupFx # shield ring + power-up effect layers (see powerup_fx.gd)
 static var _shared_sprite_frames: SpriteFrames
 
 const WEAPON_TEX := {
@@ -104,7 +105,15 @@ const HAND_JETPACK_FRAMES := [Vector2(12.6, -7.7), Vector2(11.3, -6.2), Vector2(
 # where the trigger hand sits, y px below the barrel line in game
 # units). Measured from assets/weapons/*.png (trigger grip, not the
 # magazine - the magazine hangs lower but the hand holds the grip).
-const WEAPON_GRIP := {0: Vector2(0.34, 1.5), 1: Vector2(0.37, 2.0), 2: Vector2(0.23, 2.0), 3: Vector2(0.43, 3.0), 4: Vector2(0.47, 3.5), 5: Vector2(0.47, 5.0)}
+# FIX 2026-12-05: the pistol grip was re-measured on the NEW art
+# (232x144): the grip column is x 26-86 (centre 56 -> 0.24) and the
+# hand wraps it at y ~96 (texture centre 72, so (96-72) x the
+# 39.2 px pistol scale = 4.0 game px). The old (0.47, 5.0) was
+# measured on the OLD pistol sprite and put the hand at x 109 -
+# the middle of the slide, floating below the trigger guard.
+# NOTE: grip.y is in game px, so it is tied to the pistol's
+# per-weapon length (gun_length) - change one, recheck the other.
+const WEAPON_GRIP := {0: Vector2(0.34, 1.5), 1: Vector2(0.37, 2.0), 2: Vector2(0.23, 2.0), 3: Vector2(0.43, 3.0), 4: Vector2(0.47, 3.5), 5: Vector2(0.24, 4.0)}
 # QA-143 (v4.0): reference gun-hold data, extracted from
 # libcocos2dcpp.so (reference v0.14.4 build 88). Weapon object
 # field +0x2d0 is the design firing point (two doubles), read by
@@ -142,6 +151,7 @@ const INVISIBILITY_ALPHA := 0.1 # QA-119: 90% invisible - enemies see ~10% (user
 
 func _init(owner) -> void:
 	p = owner
+	powerup_fx = PowerupFx.new(owner)
 
 
 func _build_sprite() -> void:
@@ -168,41 +178,7 @@ func _build_sprite() -> void:
 	p._ring.z_index = -1
 	p.add_child(p._ring)
 
-	# QA-112: blue shield ring, shown while the shield boost is up.
-	# A Polygon2D circle outline (outer 50 px, inner 45 px), drawn
-	# as one ring band; _update_visuals toggles it. No flag sprite
-	# here - game.gd draws the carried flag above the carrier, so a
-	# second flag from this file would show two flags.
-	p._shield_ring = Polygon2D.new()
-	p._shield_ring.name = "ShieldRing"
-	var shield_pts := PackedVector2Array()
-	for i in 32:
-		var a := TAU * float(i) / 32.0
-		shield_pts.append(Vector2(cos(a) * 50.0, sin(a) * 50.0))
-		shield_pts.append(Vector2(cos(a) * 45.0, sin(a) * 45.0))
-	p._shield_ring.polygon = shield_pts
-	p._shield_ring.color = Color(0.3, 0.6, 1.0, 0.7)
-	p._shield_ring.z_index = 2
-	p._shield_ring.visible = false
-	p.add_child(p._shield_ring)
-	# QA-119 (v3.11): active power-up effect layers - the 512x512
-	# effect images from assets/powerups_effects/, layered on the
-	# player while the power-up is active (animated in-engine:
-	# rotation / pulse / fade in _update_visuals). Jetpack Boost has
-	# NO effect image in the pack - it keeps the jetpack flame.
-	# The wind whirlpool is a flat solid disc, so it is drawn small
-	# and faded and spins fast; if it ever looks wrong in-game it is
-	# replaced by the code-drawn wind effect.
-	# QA-137: the shield dome is the user's energy-dome art
-	# (assets/user_assets_v3/shield_dome.png, 1440 px wide), so the
-	# scale drops from 0.30 (512 px art) to 0.11 to keep the same
-	# ~154 px on-screen size. Same for the thunder bolt below.
-	p._fx_shield = _make_fx_sprite("res://assets/user_assets_v3/shield_dome.png", 0.11)
-	p._fx_speed = _make_fx_sprite("res://assets/powerups_effects/02_speed_boost_motion_trails_effect.png", 0.26)
-	p._fx_wind = _make_fx_sprite("res://assets/powerups_effects/05_wind_whirlpool_vortex_effect.png", 0.34)
-	# Keep the large bolt art readable without obscuring the player.
-	p._fx_thunder = _make_fx_sprite("res://assets/user_assets_v3/thunder_strike.png", 0.10)
-	p._fx_invis = _make_fx_sprite("res://assets/powerups_effects/07_invisibility_shimmer_cloak_effect.png", 0.30)
+	powerup_fx.build()
 
 	# Rotated weapon sprite at the hands (pivot = stock).
 	p._gun = Sprite2D.new()
@@ -277,6 +253,12 @@ func _build_sprite() -> void:
 	p._gun.material = p._hit_flash_mat
 
 
+func _make_fx_sprite(path: String, scale: float) -> Sprite2D:
+	# Delegate — the FX sprite builder lives in PowerupFx. Kept
+	# here because player.gd delegates to it.
+	return powerup_fx._make_fx_sprite(path, scale)
+
+
 func _make_sprite_frames() -> SpriteFrames:
 	if _shared_sprite_frames != null:
 		return _shared_sprite_frames
@@ -339,17 +321,18 @@ func _muzzle_origin() -> Vector2:
 
 # QA-143: how far ahead of the hands the bullet spawns, along the
 # aim direction (reference design firing point, WEAPON_MUZZLE_FRAC
-# above). The gun's centre sits (0.5 - grip.x) * GUN_LENGTH ahead
-# of the hands, and the muzzle sits frac * GUN_LENGTH/2 ahead of
-# the centre: rifle 36.3, SMG 38.2, shotgun 41.3, sniper 30.3,
-# rocket 8.3, pistol 43.7 px. This replaces the old flat
+# above). The gun's centre sits (0.5 - grip.x) * gun_length ahead
+# of the hands, and the muzzle sits frac * gun_length/2 ahead of
+# the centre: rifle 32.3, SMG 34.1, shotgun 36.8, sniper 27.0,
+# rocket 7.4, pistol 40.2 px. This replaces the old flat
 # GUN_LENGTH + 6.0 (61 px) - bullets used to spawn ~25 px past
 # the visible barrel tip; reference spawns them at the muzzle (or just
 # past it for the pistol/SMG).
 func muzzle_distance(weapon_id: int) -> float:
 	var grip: Vector2 = WEAPON_GRIP.get(weapon_id, Vector2(0.34, 1.5))
 	var frac: float = float(WEAPON_MUZZLE_FRAC.get(weapon_id, 1.0))
-	return (0.5 - grip.x) * p.GUN_LENGTH + frac * (p.GUN_LENGTH * 0.5)
+	var glen: float = p.gun_length(weapon_id)
+	return (0.5 - grip.x) * glen + frac * (glen * 0.5)
 
 
 func _update_gun_texture() -> void:
@@ -357,7 +340,7 @@ func _update_gun_texture() -> void:
 		return
 	var tex: Texture2D = WEAPON_TEX[p.weapon]
 	p._gun.texture = tex
-	p._gun_base_scale = p.GUN_LENGTH / tex.get_width()
+	p._gun_base_scale = p.gun_length(p.weapon) / tex.get_width()
 	p._gun.scale = Vector2(p._gun_base_scale, p._gun_base_scale)
 	# Muzzle flash sits at the barrel tip in the gun's local space.
 	# QA-108: was tex.get_width() - the gun sprite is CENTRED on the
@@ -384,20 +367,6 @@ func _build_collision() -> void:
 	p.floor_snap_length = 4.0
 
 
-# QA-119: one power-up effect layer. The image is 512x512; scale
-# shrinks it to ~150 px on the player. Hidden until its power-up
-# is active. A missing file (pack not imported) must not crash the
-# game - load() returns null and the sprite simply stays empty.
-func _make_fx_sprite(path: String, scale: float) -> Sprite2D:
-	var sp := Sprite2D.new()
-	sp.texture = load(path)
-	sp.scale = Vector2(scale, scale)
-	sp.z_index = 4
-	sp.visible = false
-	p.add_child(sp)
-	return sp
-
-
 func _update_anim() -> void:
 	if not p.alive:
 		return
@@ -412,6 +381,20 @@ func _update_anim() -> void:
 			_play_anim("fall")
 		p._sprite.speed_scale = 1.0
 		return
+	# FIX 2026-12-05: on the ground, MOVING wins over the shoot/aim
+	# pose. The shoot/aim frames are a static standing pose, so
+	# firing while running froze the legs. The gun is a separate
+	# sprite that rides the hand anchor, so it stays aimed and
+	# firing while the legs run (run anchor (16,-5) is ~the shoot
+	# anchor (11,-6)). Stationary firing/aiming still shows the
+	# shoot/aim pose. The run cycle speed follows the ACTUAL
+	# ground speed, not the stick: firing slows the run to 60%
+	# (FIRING_SPEED_MULT in player_movement.gd), so the legs must
+	# cycle slower too or the feet slide.
+	if p._move_mag > 0.05:
+		_play_anim("run")
+		p._sprite.speed_scale = 0.55 + clampf(absf(p.velocity.x) / p.SPEED, 0.0, 1.0) * 0.9
+		return
 	if p._want_fire:
 		_play_anim("shoot")
 		p._sprite.speed_scale = 1.0
@@ -419,11 +402,6 @@ func _update_anim() -> void:
 	if p._aiming:
 		_play_anim("aim")
 		p._sprite.speed_scale = 1.0
-		return
-	if p._move_mag > 0.05:
-		_play_anim("run")
-		# Run cycle speed matches movement speed: slow walk, fast run.
-		p._sprite.speed_scale = 0.55 + p._move_mag * 0.9
 		return
 	_play_anim("idle")
 	p._sprite.speed_scale = 1.0
@@ -453,13 +431,17 @@ func _update_remote_anim() -> void:
 			_play_anim("fall")
 		p._sprite.speed_scale = 1.0
 		return
-	if p._remote_firing and not p._remote_reloading:
-		_play_anim("shoot")
-		p._sprite.speed_scale = 1.0
-		return
+	# FIX 2026-12-05: same as local _update_anim — a remote player
+	# firing while moving runs (legs cycle); stationary firing
+	# shows "shoot". Moving is checked first because the shoot
+	# frames are a static standing pose.
 	if absf(p.velocity.x) > 25.0:
 		_play_anim("run")
 		p._sprite.speed_scale = 0.55 + clampf(absf(p.velocity.x) / p.SPEED, 0.0, 1.0) * 0.9
+		return
+	if p._remote_firing and not p._remote_reloading:
+		_play_anim("shoot")
+		p._sprite.speed_scale = 1.0
 		return
 	_play_anim("idle")
 	p._sprite.speed_scale = 1.0
@@ -522,7 +504,7 @@ func _update_visuals(delta: float) -> void:
 	if p._switch_dip_timer > 0.0:
 		dip = maxf(dip, 6.0 * (p._switch_dip_timer / 0.15))
 	var grip: Vector2 = WEAPON_GRIP.get(p.weapon, Vector2(0.34, 1.5))
-	var grip_local = Vector2((grip.x - 0.5) * p.GUN_LENGTH, grip.y * flip_y)
+	var grip_local = Vector2((grip.x - 0.5) * p.gun_length(p.weapon), grip.y * flip_y)
 	p._gun.position = _muzzle_origin() - grip_local.rotated(p.aim_angle) - kick + Vector2(0, dip)
 	p._gun.rotation = p.aim_angle + dip * 0.008
 	# Jetpack flame (GAP-06, spec §5): tied to the REAL thrust state,
@@ -576,10 +558,7 @@ func _update_visuals(delta: float) -> void:
 		var s = p._shake_trauma * p._shake_trauma * 16.0
 		p._camera.offset = Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 else Vector2.ZERO
 	p._ring.visible = p.alive
-	# QA-112: the shield ring shows while the shield boost is up
-	# (local player and remote copies alike - the timer is synced).
-	if p._shield_ring != null:
-		p._shield_ring.visible = p.alive and p.shield_timer > 0.0
+	powerup_fx.update()
 	# QA-119: invisibility is 90% - the player stays ~10% visible
 	# (INVISIBILITY_ALPHA). The LOCAL player always sees themself
 	# fully; teammates see a faint 40% outline; enemies see 10%.
@@ -594,26 +573,6 @@ func _update_visuals(delta: float) -> void:
 			p.modulate = Color(1, 1, 1, INVISIBILITY_ALPHA)
 	else:
 		p.modulate = Color.WHITE
-	# QA-119: active power-up effect layers (assets/powerups_effects/).
-	# Timed boosts show while their timer runs; instant kinds flash
-	# for 0.8 s after activation. The wind whirlpool is a flat disc,
-	# so it spins fast and stays faded (0.55 alpha).
-	if p._fx_shield != null:
-		p._fx_shield.visible = p.alive and p.shield_timer > 0.0
-		var pulse := 1.0 + 0.06 * sin(Time.get_ticks_msec() / 180.0)
-		p._fx_shield.scale = Vector2(0.11 * pulse, 0.11 * pulse) # QA-137: 1440 px dome art, was 0.30 for 512 px
-	if p._fx_speed != null:
-		p._fx_speed.visible = p.alive and p.speed_timer > 0.0
-	if p._fx_wind != null:
-		p._fx_wind.visible = p.alive and p._fx_flash_kind == 11 and p._fx_flash_timer > 0.0
-		p._fx_wind.rotation = Time.get_ticks_msec() / 1000.0 * 6.0
-		p._fx_wind.modulate = Color(1, 1, 1, 0.55 * clampf(p._fx_flash_timer / 0.8, 0.0, 1.0))
-	if p._fx_thunder != null:
-		p._fx_thunder.visible = p.alive and p._fx_flash_kind == 12 and p._fx_flash_timer > 0.0
-		p._fx_thunder.modulate = Color(1, 1, 1, clampf(p._fx_flash_timer / 0.8, 0.0, 1.0))
-	if p._fx_invis != null:
-		p._fx_invis.visible = p.alive and p.invisibility_timer > 0.0
-		p._fx_invis.modulate = Color(1, 1, 1, 0.6 + 0.4 * sin(Time.get_ticks_msec() / 300.0))
 	p._name_label.visible = p.alive
 	# QA-071: keep the label in sync if the name/colour was set after
 	# _ready (remote joins set fields before add_child, so this is
