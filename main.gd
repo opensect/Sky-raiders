@@ -70,11 +70,11 @@ var _profile_portrait: TextureRect # QA-078: main-menu profile card
 var _profile_name_lbl: Label
 var _profile_level_lbl: Label
 var _profile_stats_lbl: Label
-var _team_buttons: Array = [] # QA-078: RED / BLUE / AUTO team pick (team modes only)
-var _team_section_label: Label # QA-078: hidden with the team row in FFA modes
-var _role_buttons: Array = [] # QA-112 (v3.9): Skyfall role pick (Attacker / Defender / Sniper / Support)
-var _role_section_label: Label # QA-112: hidden with the role row when the map is not Skyfall
-var _role_row: HBoxContainer # QA-112: the role button row (Skyfall only)
+var _team_buttons: Array = [] # QA-078: RED / BLUE / AUTO team pick (team modes only) — compact lobby uses a popup row instead; kept so the refresh loops stay valid
+var _team_section_label: Control # QA-078: the team popup row itself; hidden with the row in FFA modes
+var _role_buttons: Array = [] # QA-112 (v3.9): Skyfall role pick — compact lobby uses a popup row instead; kept so the refresh loops stay valid
+var _role_section_label: Control # QA-112: the role popup row itself; hidden with the row when the map is not Skyfall
+var _role_row: Control # QA-112: the role popup row (Skyfall only)
 var _skyfall_banner_row: HBoxContainer # QA-112: red + blue team banners (Skyfall CTF only)
 var _lobby_color_buttons: Array = [] # QA-078: in-lobby appearance
 var _limit_label: Label # "Kill limit:" label in the lobby room strip
@@ -82,7 +82,7 @@ var _strip_limit_cap: Label # QA-080: stat-strip caption, same switch
 var _room_code_input: LineEdit # QA-078: join by room code
 var _my_team: int = -1 # QA-078: my team pick in this room (-1 auto)
 var _ready_btn: Button
-var _ff_check: CheckButton
+var _ff_check: TextureButton # lobby friendly-fire toggle (kit art, was GoSwitch)
 var _map_buttons: Array = []
 var _mode_buttons: Array = []
 var _limit_buttons: Array = []
@@ -91,6 +91,43 @@ var _max_buttons: Array = [] # (old selector — the stepper replaced it; kept s
 var _max_value_label: Label # LAN stepper readout (v4.3 tweaks)
 var _max_minus_btn: Button # LAN stepper − (v4.3 tweaks)
 var _max_plus_btn: Button # LAN stepper + (v4.3 tweaks)
+# Compact lobby (2026-12-06): kit-art controls. START / PRACTICE stay
+# Buttons (the flow test reads .disabled + .text); the art sits
+# behind them as a separate TextureRect.
+var _lobby_start_box: Control
+var _lobby_start_art: TextureRect
+var _lobby_practice_box: Control
+var _lobby_practice_art: TextureRect
+var _lobby_max_value_label: Label # lobby max-players stepper readout
+var _lobby_max_minus_btn: Button
+var _lobby_max_plus_btn: Button
+var _lobby_limit_value_lbl: Label # kill-limit stepper readout
+var _lobby_limit_minus_btn: Button
+var _lobby_limit_plus_btn: Button
+var _lobby_time_value_lbl: Label # match-time stepper readout
+var _lobby_time_minus_btn: Button
+var _lobby_time_plus_btn: Button
+var _lobby_mode_row: Control # game-mode popup row (host only)
+var _lobby_mode_value_lbl: Label
+var _lobby_mode_hit: Button
+var _lobby_team_row: Control # team popup row (team modes only)
+var _lobby_team_value_lbl: Label
+var _lobby_team_dot: TextureRect
+var _lobby_role_row: Control # role popup row (Skyfall only)
+var _lobby_role_value_lbl: Label
+var _lobby_role_icon: TextureRect
+var _lobby_color_row: Control # appearance popup row
+var _lobby_color_value_lbl: Label
+var _lobby_color_dot: TextureRect
+var _lobby_private_btn: TextureButton # private-room toggle (kit art)
+var _lobby_settings_scroll: ScrollContainer # right settings column
+var _lobby_popup_overlay: Control # one reusable picker popup
+var _lobby_popup_title: Label
+var _lobby_popup_choices: VBoxContainer
+var _lobby_popup_kind: String = ""
+var _lobby_popup_apply: Callable
+var _lobby_map_arrow_left: TextureButton
+var _lobby_map_arrow_right: TextureButton
 var _create_mode_buttons: Array = [] # QA-098: mode pick on the create page
 var _color_buttons: Array = []
 var _portrait_tex: TextureRect

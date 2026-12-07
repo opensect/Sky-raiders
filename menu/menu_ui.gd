@@ -175,11 +175,13 @@ func _panel(style_bg: Color = Color(0.07, 0.11, 0.18, 0.96), transparent: bool =
 # ScrollContainer to the container. A Button captures the touch and
 # the ScrollContainer never sees the drag otherwise (proven root
 # cause). Taps still go through the button's normal pressed path.
-func _connect_scroll_button(b: Button, scroll: ScrollContainer) -> void:
+# BaseButton (not Button): the lobby's kit toggles are TextureButtons,
+# and they need the same forwarding as the plain Buttons.
+func _connect_scroll_button(b: BaseButton, scroll: ScrollContainer) -> void:
 	b.gui_input.connect(_on_scrolled_button_gui_input.bind(scroll, b))
 
 
-func _on_scrolled_button_gui_input(event: InputEvent, scroll: ScrollContainer, b: Button) -> void:
+func _on_scrolled_button_gui_input(event: InputEvent, scroll: ScrollContainer, b: BaseButton) -> void:
 	# Touch drags ONLY. The MouseMotion branch is deliberately NOT
 	# here: pointing/emulate_touch_from_mouse duplicates every touch
 	# drag as mouse motion, so a motion branch would apply the same
@@ -195,6 +197,22 @@ func _on_scrolled_button_gui_input(event: InputEvent, scroll: ScrollContainer, b
 		# never leaves the card during a scroll-drag and the release
 		# would fire pressed (QA-048 regression in the scroll test).
 		# The press handler checks this flag and ignores the tap.
+		b.set_meta("sc_dragged", true)
+
+
+# Compact lobby (2026-12-06): the horizontal twin of the above —
+# the maps strip scrolls sideways, so a drag on a map card moves
+# scroll_horizontal instead of scroll_vertical. Same sc_dragged
+# flag: a drag-release over a card must not select it.
+func _connect_h_scroll_button(b: BaseButton, scroll: ScrollContainer) -> void:
+	b.gui_input.connect(_on_h_scrolled_button_gui_input.bind(scroll, b))
+
+
+func _on_h_scrolled_button_gui_input(event: InputEvent, scroll: ScrollContainer, b: BaseButton) -> void:
+	if event is InputEventScreenTouch and event.pressed:
+		b.set_meta("sc_dragged", false)
+	if event is InputEventScreenDrag:
+		scroll.scroll_horizontal -= event.relative.x
 		b.set_meta("sc_dragged", true)
 
 

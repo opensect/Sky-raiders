@@ -103,16 +103,21 @@ func _update_hud(delta: float) -> void:
 	var mag_total: int = int(lp.WEAPONS[lp.weapon]["mag"])
 	var res: int = lp.ammo_reserve()
 	var res_txt := "∞" if res < 0 else str(res)
+	# HUD rework (2026-12-06): the panel label is just "mag / reserve"
+	# (the weapon NAME is in the centre banner's text already and
+	# the panel is too narrow for it); the grenade label is the bare
+	# count next to the grenade glyph. Both formats keep the
+	# tests' contract (weapon_label contains "/" when not reloading).
 	if lp.reloading:
-		g.weapon_label.text = "%s - reloading %d%%" % [wname, int(lp.reload_progress() * 100.0)]
+		g.weapon_label.text = "Reloading %d%%" % int(lp.reload_progress() * 100.0)
 	else:
-		g.weapon_label.text = "%s %d/%s" % [wname, lp.mag_ammo, res_txt]
+		g.weapon_label.text = "%d / %s" % [lp.mag_ammo, res_txt]
 	# QA-079: the ammo line turns red when the magazine is nearly
 	# empty, so a low mag reads at a glance mid-fight.
 	g.weapon_label.add_theme_color_override("font_color", g.UI_DANGER if lp.mag_ammo <= maxi(1, mag_total / 4) else g.UI_FONT)
 	g._update_reload_button(lp) # QA-070: simple reload button (text label, no ring)
 	g._update_ping_button(lp) # QA-114: PING button (Skyfall only)
-	g.grenade_label.text = "Grenades: %d" % lp.grenades
+	g.grenade_label.text = "%d" % lp.grenades
 	g._update_grenade_button(lp) # QA-070: simple grenade button (text label, no ring/badge)
 	# Phase 4: FPS counter (settings toggle).
 	if g.fps_label != null:

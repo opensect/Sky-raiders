@@ -187,7 +187,13 @@ func _to_viewport_pos(canvas_pos: Vector2) -> Vector2:
 # Used by the player's mouse fallback (desktop testing) and by the
 # touch router.
 func is_hud_control_pos(viewport_pos: Vector2) -> bool:
-	for c in [g.grenade_button, g.switch_button, g.reload_button, g.pause_button, g.score_button]:
+	# HUD rework (2026-12-06): the new top-right controls — the
+	# weapon panel (the whole panel is one tap zone that switches
+	# weapon) — block the stick too, so a tap on them never fires
+	# the aim stick underneath. The slot frames and the green +
+	# button were removed, so they are no longer in this list.
+	var controls: Array = [g.grenade_button, g.switch_button, g.reload_button, g.pause_button, g.score_button, g._hud_weapon_panel]
+	for c in controls:
 		if c == null:
 			continue
 		var ctrl := c as Control

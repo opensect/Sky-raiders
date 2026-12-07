@@ -757,6 +757,18 @@ func switch_weapon() -> void:
 	return player_weapons.switch_weapon()
 
 
+func select_weapon(wid: int) -> void:
+	return player_weapons.select_weapon(wid)
+
+
+func select_next_weapon() -> void:
+	return player_weapons.select_next()
+
+
+func select_prev_weapon() -> void:
+	return player_weapons.select_prev()
+
+
 # QA-075: magazine memory + reload refund (see switch_weapon).
 func _reset_mag_memory() -> void:
 	return player_weapons._reset_mag_memory()
