@@ -134,7 +134,6 @@ func _firetest_build_steps() -> void:
 		{"name": "SMG-SPREAD-TIGHT", "wait": 0.7, "setup": _ft_s_smg_spread, "check": _ft_c_smg_spread},
 		{"name": "ROCKET-STRAIGHT", "wait": 0.5, "setup": _ft_s_rocket_straight, "check": _ft_c_rocket_straight},
 		{"name": "ROCKET-NO-SELF-HIT", "wait": 0.3, "setup": _ft_s_rocket_no_self_hit, "check": _ft_c_rocket_no_self_hit},
-		{"name": "ROCKET-NO-SELF-HIT", "wait": 0.3, "setup": _ft_s_rocket_no_self_hit, "check": _ft_c_rocket_no_self_hit},
 		{"name": "SNIPER-SIGHT-LINE", "wait": 0.8, "setup": _ft_s_sniper_scope, "check": _ft_c_sniper_scope},
 		{"name": "BULLET-INSIDE-GEOMETRY", "wait": 0.3, "setup": _ft_s_bullet_inside, "check": _ft_c_bullet_inside},
 		{"name": "BULLET-SIZE-80PCT", "wait": 0.15, "setup": _ft_s_bullet_size, "check": _ft_c_bullet_size},
@@ -829,8 +828,10 @@ func _ft_c_rocket_no_self_hit() -> Array:
 			break
 	var health_ok: bool = lp.health == 100
 	var ok: bool = health_ok and still_flying
-	return [ok, "rocket no-self-hit: health=%d (want 100) rocket_flying=%s (want true)" % [lp.health, str(still_flying)]] QA-143:
-# scoping was removed, so this now checks the camera stays at 1.0x
+	return [ok, "rocket no-self-hit: health=%d (want 100) rocket_flying=%s (want true)" % [lp.health, str(still_flying)]]
+
+
+# QA-143: scoping was removed, so this now checks the camera stays at 1.0x
 # (no zoom) and the sight line shows after 0.8 s.
 func _ft_s_sniper_scope() -> void:
 	var lp0 = _ft_lp()
