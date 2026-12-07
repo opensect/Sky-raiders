@@ -168,7 +168,7 @@ const GRENADE_DRAG := 0.01
 const GRENADE_RESTITUTION := 0.1
 const GRENADE_REST_SPEED := 40.0
 const GRENADE_GRAVITY := 250.0 # QA-141 reference value (was 600 — caused overly steep arcs)
-const GRENADE_THROW_SPEED := 700.0 # was 900 — reduced to match lower gravity (250 vs old 600); grenades were flying too far
+const GRENADE_THROW_SPEED := 525.0 # Vijay 2026-12-07: reduced 25% (was 700) — grenades were flying too far/fast; lift/gravity/fuse untouched
 const GRENADE_THROW_LIFT := 300.0 # was 420 — proportionally reduced with throw speed for a natural arc
 const GRENADE_THROWER_INHERIT := 0.45 # Preserve some running momentum without extreme range swings.
 
