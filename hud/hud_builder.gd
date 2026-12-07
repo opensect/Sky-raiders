@@ -42,6 +42,14 @@ const TEX_HUD_BTN_STATS: Texture2D = preload("res://assets/ui/hud/hud_btn_stats.
 const TEX_HUD_BTN_PAUSE: Texture2D = preload("res://assets/ui/hud/hud_btn_pause.png")
 const TEX_HUD_WEAPON_PANEL: Texture2D = preload("res://assets/ui/hud/hud_weapon_panel.png")
 
+# HUD layout constants for consistent positioning
+const HUD_BARS_PANEL_WIDTH := 288.0  # Width for HP/Jetpack panel
+const HUD_BAR_HEIGHT := 34.0  # Individual bar height
+const HUD_BAR_WIDTH := 220.0  # Individual bar width
+const HUD_BARS_SEPARATION := 6.0  # Vertical spacing between bars
+const HUD_TOP_MARGIN := 8.0  # Top margin for panels
+const HUD_LEFT_MARGIN := 12.0  # Left margin
+
 
 # QA-145: one 9-slice StyleBoxTexture from a UI-frames PNG, with
 # the given content margins. The texture margins keep the frame's
@@ -117,23 +125,23 @@ func _build_hud() -> void:
 	# glance and never fight the message area.
 	var bars_panel := PanelContainer.new()
 	bars_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	bars_panel.offset_left = 12
-	bars_panel.offset_right = 300
-	bars_panel.offset_top = 8
-	bars_panel.offset_bottom = 94 # QA-137: kit bars are 34 px tall (was 80 for the 26/18 px gohud bars)
+	bars_panel.offset_left = HUD_LEFT_MARGIN
+	bars_panel.offset_right = HUD_LEFT_MARGIN + HUD_BARS_PANEL_WIDTH
+	bars_panel.offset_top = HUD_TOP_MARGIN
+	bars_panel.offset_bottom = HUD_TOP_MARGIN + (HUD_BAR_HEIGHT * 2) + HUD_BARS_SEPARATION + 20  # 20 for padding
 	bars_panel.theme = GoUi.theme()
 	# QA-145 (Worker F): the bars backing panel wears the UI-frames
 	# message panel now (same rect, same content margins as before).
-	bars_panel.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_PANEL_MESSAGE_MED, 24, 8, 8, 6, 6))
+	bars_panel.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_PANEL_MESSAGE_MED, 24, 10, 10, 8, 8))
 	g.hud.add_child(bars_panel)
 
 	var left := VBoxContainer.new()
 	left.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	left.offset_left = 16
-	left.offset_top = 12
-	left.offset_right = 296
-	left.offset_bottom = 86 # QA-137: two 34 px kit bars + 6 px separation (was 72)
-	left.add_theme_constant_override("separation", 6)
+	left.offset_left = HUD_LEFT_MARGIN + 10
+	left.offset_top = HUD_TOP_MARGIN + 8
+	left.offset_right = HUD_LEFT_MARGIN + HUD_BARS_PANEL_WIDTH - 10
+	left.offset_bottom = HUD_TOP_MARGIN + (HUD_BAR_HEIGHT * 2) + HUD_BARS_SEPARATION + 12
+	left.add_theme_constant_override("separation", HUD_BARS_SEPARATION)
 	g.hud.add_child(left)
 
 	# v3.2: health and jetpack fuel as gohud GoBars — the bar shows
@@ -157,7 +165,7 @@ func _build_hud() -> void:
 	g.hp_bar = HudBar.new()
 	g.hp_bar.setup(TEX_UI_BAR_HEALTH_FRAME, TEX_UI_BAR_HEALTH_FILL, Vector4(0.199, 0.291, 0.899, 0.782))
 	g.hp_bar.label_text = "HP"
-	g.hp_bar.custom_minimum_size = Vector2(220, 34)
+	g.hp_bar.custom_minimum_size = Vector2(HUD_BAR_WIDTH, HUD_BAR_HEIGHT)
 	g.hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.hp_bar.set_values(100, 100, false)
 	hp_row.add_child(g.hp_bar)
@@ -169,7 +177,7 @@ func _build_hud() -> void:
 	g.fuel_bar = HudBar.new()
 	g.fuel_bar.setup(TEX_UI_BAR_ENERGY_FRAME, TEX_UI_BAR_ENERGY_FILL, Vector4(0.189, 0.25, 0.901, 0.75))
 	g.fuel_bar.label_text = "JETPACK"
-	g.fuel_bar.custom_minimum_size = Vector2(220, 34)
+	g.fuel_bar.custom_minimum_size = Vector2(HUD_BAR_WIDTH, HUD_BAR_HEIGHT)
 	g.fuel_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.fuel_bar.set_values(PhysicsConfig.FUEL_MAX, PhysicsConfig.FUEL_MAX, false) # QA-132: full 405 tank
 	fuel_row.add_child(g.fuel_bar)
@@ -180,19 +188,23 @@ func _build_hud() -> void:
 	mid.offset_right = 200
 	mid.offset_top = 12
 	mid.offset_bottom = 120
+	mid.add_theme_constant_override("separation", 4)  # Add consistent separation
 	g.hud.add_child(mid)
+	
 	g.timer_label = Label.new()
 	g.timer_label.text = "5:00"
 	g.timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	g.timer_label.add_theme_font_size_override("font_size", 32)
+	g.timer_label.add_theme_font_size_override("font_size", 34)  # Slightly larger for better readability
 	_outline_label(g.timer_label)
 	mid.add_child(g.timer_label)
+	
 	g.score_label = Label.new()
 	g.score_label.text = ""
 	g.score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	g.score_label.add_theme_font_size_override("font_size", 20)
+	g.score_label.add_theme_font_size_override("font_size", 22)  # Increased from 20
 	_outline_label(g.score_label)
 	mid.add_child(g.score_label)
+	
 	# QA-079: slim K/D line, always visible under the score — the
 	# v3.6 compact corner hid kills/deaths behind SCORE, so a
 	# player could not glance at them mid-fight. One short line,
@@ -317,7 +329,9 @@ func _build_hud() -> void:
 	# lives inside the frame's visible interior (916..1220 @1280).
 	wrow.offset_left = 48
 	wrow.offset_right = -48
-	wrow.add_theme_constant_override("separation", 4)
+	wrow.offset_top = 8  # Vertical centering for better alignment
+	wrow.offset_bottom = -8
+	wrow.add_theme_constant_override("separation", 8)  # Increased from 4 for better spacing
 	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wpanel.add_child(wrow)
 
@@ -352,16 +366,16 @@ func _build_hud() -> void:
 	# QA-145 (Worker F): the slot panel wears the UI-frames message
 	# panel now (same rect, same content margins; the 56 px slot
 	# buttons inside are unchanged).
-	g._sf_slot_panel.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_PANEL_MESSAGE_MED, 24, 8, 8, 6, 6))
+	g._sf_slot_panel.add_theme_stylebox_override("panel", _ui_frame_stylebox(TEX_UI_PANEL_MESSAGE_MED, 24, 10, 10, 8, 8))
 	g._sf_slot_panel.visible = false
 	g.hud.add_child(g._sf_slot_panel)
 	var slot_box := VBoxContainer.new()
 	slot_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	slot_box.add_theme_constant_override("separation", 4)
+	slot_box.add_theme_constant_override("separation", 6)  # Increased from 4 for better spacing
 	g._sf_slot_panel.add_child(slot_box)
 	var slot_row := HBoxContainer.new()
 	slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	slot_row.add_theme_constant_override("separation", 8)
+	slot_row.add_theme_constant_override("separation", 10)  # Increased from 8 for better icon spacing
 	slot_box.add_child(slot_row)
 	g._sf_slot_row = slot_row
 	for i in 3:
@@ -432,18 +446,20 @@ func _build_hud() -> void:
 	g.weapon_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	g.weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrow.add_child(g.weapon_icon)
+	
 	g.weapon_label = Label.new()
 	g.weapon_label.text = "35 / 90"
 	g.weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	g.weapon_label.add_theme_font_size_override("font_size", 18)
+	g.weapon_label.add_theme_font_size_override("font_size", 20)  # Increased from 18 for better readability
 	g.weapon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	g.weapon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.weapon_label.custom_minimum_size = Vector2(72, 0)  # Fixed width to prevent jumping during reload
 	_outline_label(g.weapon_label)
 	wrow.add_child(g.weapon_label)
 
 	g._hud_grenade_icon = TextureRect.new()
 	g._hud_grenade_icon.texture = g.HUD_TEX_BTN_GRENADE
-	g._hud_grenade_icon.custom_minimum_size = Vector2(20, 20)
+	g._hud_grenade_icon.custom_minimum_size = Vector2(22, 22)  # Slightly larger for better visibility
 	g._hud_grenade_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	g._hud_grenade_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	g._hud_grenade_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -453,9 +469,10 @@ func _build_hud() -> void:
 	g.grenade_label = Label.new()
 	g.grenade_label.text = "2"
 	g.grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	g.grenade_label.add_theme_font_size_override("font_size", 16)
+	g.grenade_label.add_theme_font_size_override("font_size", 18)  # Increased from 16
 	g.grenade_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	g.grenade_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.grenade_label.custom_minimum_size = Vector2(20, 0)  # Fixed width for single-digit consistency
 	_outline_label(g.grenade_label)
 	wrow.add_child(g.grenade_label)
 

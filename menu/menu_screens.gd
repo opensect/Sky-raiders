@@ -50,17 +50,17 @@ const DESIGN_W := 1280.0 # home page layout is designed at 1280x720.
 # on a wider phone they sit at the right edge instead of floating
 # inside with a gap. At 1280x720 the rects are unchanged. The logo
 # and profile card stay left-anchored.
-const LOGO_RECT := Rect2(16, 14, 380, 148)
+const LOGO_RECT := Rect2(20, 16, 400, 156)  # Enlarged and repositioned for better prominence
 const BTN_PRACTICE_RECT := Rect2(916, 215, 360, 71)
 const BTN_LAN_RECT := Rect2(916, 298, 360, 68)
 const BTN_CUSTOM_RECT := Rect2(916, 378, 360, 66)
 const BTN_SETTINGS_RECT := Rect2(916, 456, 360, 59)
-const PROFILE_RECT := Rect2(32, 454, 391, 199)
+const PROFILE_RECT := Rect2(20, 450, 420, 215)  # Enlarged and repositioned profile card
 const ICON_GEAR_RECT := Rect2(1090, 26, 56, 56)
 const ICON_STATS_RECT := Rect2(1154, 26, 56, 56)
 const ICON_POWER_RECT := Rect2(1218, 26, 56, 56)
-const PROFILE_SCALE := 0.85 # profile card (and its contents) are 15% smaller
-const XP_TRACK_W := 162.0 # profile card XP bar track width (px) — 190 * 0.85
+const PROFILE_SCALE := 0.92  # Increased from 0.85 for better readability
+const XP_TRACK_W := 175.0  # Increased from 162.0 for profile card XP bar track width
 const HOME_BTN_GAP := 12 # Consistent gap between home screen buttons
 
 
@@ -499,27 +499,28 @@ func _build_profile_card(root: Control) -> void:
 	sb.corner_radius_top_right = 4
 	sb.corner_radius_bottom_left = 4
 	sb.corner_radius_bottom_right = 12
-	# Card contents are scaled by PROFILE_SCALE (0.85) — every
+	# Card contents are scaled by PROFILE_SCALE (0.92) — every
 	# margin, separation, font size and texture below is the v2
-	# value times PROFILE_SCALE, so nothing overflows the smaller
-	# card and the text stays readable.
-	sb.content_margin_left = roundi(20 * PROFILE_SCALE)
-	sb.content_margin_right = roundi(20 * PROFILE_SCALE)
-	sb.content_margin_top = roundi(14 * PROFILE_SCALE)
-	sb.content_margin_bottom = roundi(14 * PROFILE_SCALE)
+	# value times PROFILE_SCALE, so nothing overflows the card
+	# and the text stays readable. Increased from 0.85 to 0.92
+	# for better readability and more prominent display.
+	sb.content_margin_left = roundi(22 * PROFILE_SCALE)
+	sb.content_margin_right = roundi(22 * PROFILE_SCALE)
+	sb.content_margin_top = roundi(16 * PROFILE_SCALE)
+	sb.content_margin_bottom = roundi(16 * PROFILE_SCALE)
 	card.add_theme_stylebox_override("panel", sb)
 	root.add_child(card)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", roundi(8 * PROFILE_SCALE))
+	vb.add_theme_constant_override("separation", roundi(10 * PROFILE_SCALE))  # Increased from 8 for better spacing
 	card.add_child(vb)
 	# Header: PLAYER caption left, small logo right (own row, no overlap).
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", roundi(8 * PROFILE_SCALE))
+	header.add_theme_constant_override("separation", roundi(10 * PROFILE_SCALE))  # Increased from 8
 	vb.add_child(header)
 	var cap := Label.new()
 	cap.text = "PLAYER"
 	cap.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-	cap.add_theme_font_size_override("font_size", roundi(20 * PROFILE_SCALE))
+	cap.add_theme_font_size_override("font_size", roundi(22 * PROFILE_SCALE))  # Increased from 20
 	cap.add_theme_color_override("font_color", m.UI_ACCENT)
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -527,33 +528,33 @@ func _build_profile_card(root: Control) -> void:
 	header.add_child(cap)
 	var mini_logo := TextureRect.new()
 	mini_logo.texture = LOGO_TEX
-	mini_logo.custom_minimum_size = Vector2(roundi(130 * PROFILE_SCALE), roundi(51 * PROFILE_SCALE))
+	mini_logo.custom_minimum_size = Vector2(roundi(140 * PROFILE_SCALE), roundi(55 * PROFILE_SCALE))  # Increased for better visibility
 	mini_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mini_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mini_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(mini_logo)
 	# Middle: portrait + name / level / XP bar.
 	var mid := HBoxContainer.new()
-	mid.add_theme_constant_override("separation", roundi(12 * PROFILE_SCALE))
+	mid.add_theme_constant_override("separation", roundi(14 * PROFILE_SCALE))  # Increased from 12
 	vb.add_child(mid)
 	_card_portrait = TextureRect.new()
 	_card_portrait.texture = _portrait_texture(GameData.portrait)
-	_card_portrait.custom_minimum_size = Vector2(roundi(64 * PROFILE_SCALE), roundi(84 * PROFILE_SCALE))
+	_card_portrait.custom_minimum_size = Vector2(roundi(70 * PROFILE_SCALE), roundi(92 * PROFILE_SCALE))  # Enlarged from 64x84
 	_card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_card_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(_card_portrait)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", roundi(2 * PROFILE_SCALE))
+	col.add_theme_constant_override("separation", roundi(3 * PROFILE_SCALE))  # Increased from 2
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_child(col)
-	_ov_name_lbl = _card_label(col, roundi(24 * PROFILE_SCALE), Color(1, 1, 1))
-	_ov_level_lbl = _card_label(col, roundi(19 * PROFILE_SCALE), Color(1.0, 0.85, 0.25))
+	_ov_name_lbl = _card_label(col, roundi(26 * PROFILE_SCALE), Color(1, 1, 1))  # Increased from 24
+	_ov_level_lbl = _card_label(col, roundi(21 * PROFILE_SCALE), Color(1.0, 0.85, 0.25))  # Increased from 19
 	var xp_row := HBoxContainer.new()
-	xp_row.add_theme_constant_override("separation", roundi(8 * PROFILE_SCALE))
+	xp_row.add_theme_constant_override("separation", roundi(10 * PROFILE_SCALE))  # Increased from 8
 	col.add_child(xp_row)
 	var track := Control.new()
-	track.custom_minimum_size = Vector2(XP_TRACK_W, roundi(16 * PROFILE_SCALE))
+	track.custom_minimum_size = Vector2(XP_TRACK_W, roundi(18 * PROFILE_SCALE))  # Taller from 16
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	xp_row.add_child(track)
 	var track_bg := ColorRect.new()
@@ -567,13 +568,13 @@ func _build_profile_card(root: Control) -> void:
 	_ov_xp_fill.offset_left = 0
 	_ov_xp_fill.offset_top = 0
 	_ov_xp_fill.offset_right = 0
-	_ov_xp_fill.offset_bottom = roundi(16 * PROFILE_SCALE)
+	_ov_xp_fill.offset_bottom = roundi(18 * PROFILE_SCALE)  # Match track height
 	_ov_xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	track.add_child(_ov_xp_fill)
-	_ov_xp_lbl = _card_label(xp_row, roundi(18 * PROFILE_SCALE), Color(1, 1, 1))
+	_ov_xp_lbl = _card_label(xp_row, roundi(19 * PROFILE_SCALE), Color(1, 1, 1))  # Increased from 18
 	# Stats row: Kills / Wins / K-D.
 	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", roundi(28 * PROFILE_SCALE))
+	stats.add_theme_constant_override("separation", roundi(32 * PROFILE_SCALE))  # Increased from 28
 	vb.add_child(stats)
 	_ov_kills_lbl = _card_stat(stats, "Kills")
 	_ov_wins_lbl = _card_stat(stats, "Wins")
@@ -599,18 +600,18 @@ func _card_label(parent: Control, font_size: int, color: Color) -> Label:
 # the value label.
 func _card_stat(parent: Control, caption: String) -> Label:
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 0)
+	vb.add_theme_constant_override("separation", 1)  # Tight spacing between caption and value
 	parent.add_child(vb)
 	var c := Label.new()
 	c.text = caption
 	c.add_theme_font_override("font", m.FONT_BODY)
-	c.add_theme_font_size_override("font_size", roundi(16 * PROFILE_SCALE))
+	c.add_theme_font_size_override("font_size", roundi(17 * PROFILE_SCALE))  # Increased from 16
 	c.add_theme_color_override("font_color", m.UI_FONT_MUTED)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(c)
 	var v := Label.new()
 	v.add_theme_font_override("font", m.FONT_BODY_SEMIBOLD)
-	v.add_theme_font_size_override("font_size", roundi(20 * PROFILE_SCALE))
+	v.add_theme_font_size_override("font_size", roundi(22 * PROFILE_SCALE))  # Increased from 20
 	v.add_theme_color_override("font_color", Color(1, 1, 1))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(v)

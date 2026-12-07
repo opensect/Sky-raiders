@@ -66,6 +66,8 @@ const DOT_TEX := {
 	4: preload("res://assets/ui/lobby/dot_purple.png"),
 	5: preload("res://assets/ui/lobby/dot_orange.png"),
 }
+
+# Lobby layout constants for consistent positioning
 const LOBBY_TITLE_RECT := Rect2(16, 8, 480, 56)
 const LOBBY_LEFT_RECT := Rect2(16, 96, 460, 552)
 const LOBBY_MID_RECT := Rect2(492, 96, 448, 552)
@@ -85,6 +87,9 @@ const LOBBY_READY_RECT := Rect2(16, 656, 180, 56)
 const LOBBY_START_RECT := Rect2(204, 656, 640, 56)
 const LOBBY_PRACTICE_RECT := Rect2(852, 656, 200, 56)
 const LOBBY_LEAVE_RECT := Rect2(1060, 656, 204, 56)
+const LOBBY_COL_GAP := 16.0  # Consistent gap between columns
+const LOBBY_SECTION_SEP := 10.0  # Separation between sections
+const LOBBY_ROW_SEP := 8.0  # Separation between rows in settings
 
 
 

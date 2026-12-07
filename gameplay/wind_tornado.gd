@@ -38,6 +38,7 @@ var _age: float = 0.0
 var _travelled: float = 0.0
 var _hit: Dictionary = {} # peer_id -> true, swept once per tornado
 var _spin: AnimatedSprite2D = null
+var _vortex: Sprite2D = null # Wind vortex overlay effect
 
 
 func setup(game: Node, dir_x: float, activator_peer: int, activator_team: int) -> void:
@@ -49,19 +50,32 @@ func setup(game: Node, dir_x: float, activator_peer: int, activator_team: int) -
 
 func _ready() -> void:
 	z_index = 6
+	
+	# Main tornado animation (fire frames)
 	var frames := SpriteFrames.new()
 	frames.add_animation("spin")
-	frames.set_animation_speed("spin", 8.0)
+	frames.set_animation_speed("spin", 12.0) # Faster animation for better tornado effect
 	frames.set_animation_loop("spin", true)
 	for ftex in GameAssets.FX_TEX_FIRE_TORNADO:
 		frames.add_frame("spin", ftex)
 	_spin = AnimatedSprite2D.new()
 	_spin.sprite_frames = frames
 	_spin.animation = "spin"
-	_spin.scale = Vector2(0.8, 0.8)
+	_spin.scale = Vector2(1.2, 1.2) # Larger for better visibility
 	_spin.position = Vector2(0, -90)
+	_spin.modulate = Color(0.6, 0.85, 1.0, 0.95) # Cyan tint for wind effect
 	_spin.play()
 	add_child(_spin)
+	
+	# Wind vortex overlay for extra tornado effect
+	var vortex_tex = preload("res://assets/powerups_effects/wind_vortex.png")
+	_vortex = Sprite2D.new()
+	_vortex.texture = vortex_tex
+	_vortex.scale = Vector2(0.4, 0.4)
+	_vortex.position = Vector2(0, -90)
+	_vortex.modulate = Color(0.4, 0.75, 1.0, 0.6)
+	add_child(_vortex)
+	
 	_check_hits()
 
 
@@ -70,13 +84,41 @@ func _physics_process(delta: float) -> void:
 	var step: float = SPEED * delta
 	position.x += _dir_x * step
 	_travelled += step
+	
+	# Animate tornado: scale pulsing + rotation for dynamic movement feel
 	if _spin != null:
-		_spin.rotation += delta * 10.0
-	if _age >= LIFETIME - 0.2:
-		modulate.a = clampf((LIFETIME - _age) / 0.2, 0.0, 1.0)
+		# Continuous rotation for spinning effect
+		_spin.rotation += delta * 15.0 * _dir_x
+		
+		# Scale pulsing - breathe effect for the tornado
+		var pulse := 1.0 + sin(_age * 8.0) * 0.15
+		_spin.scale = Vector2(1.2 * pulse, 1.2 * pulse)
+		
+		# Slight vertical wobble to make it feel more alive
+		_spin.position.y = -90 + sin(_age * 10.0) * 8.0
+	
+	# Animate wind vortex overlay - rotate opposite direction for double-helix effect
+	if _vortex != null:
+		_vortex.rotation -= delta * 20.0 * _dir_x
+		
+		# Independent scale pulsing
+		var vortex_pulse := 1.0 + cos(_age * 6.0) * 0.2
+		_vortex.scale = Vector2(0.4 * vortex_pulse, 0.4 * vortex_pulse)
+		
+		# Sync vertical position with main tornado
+		_vortex.position.y = -90 + sin(_age * 10.0) * 8.0
+	
+	# Fade out in the last 0.3 seconds
+	if _age >= LIFETIME - 0.3:
+		var fade_alpha := clampf((LIFETIME - _age) / 0.3, 0.0, 1.0)
+		modulate.a = fade_alpha
+		if _vortex != null:
+			_vortex.modulate.a = 0.6 * fade_alpha
+	
 	if _age >= LIFETIME or _travelled >= RANGE:
 		queue_free()
 		return
+	
 	_check_hits()
 
 
