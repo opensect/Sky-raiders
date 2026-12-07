@@ -104,7 +104,8 @@ func _physicstest_build_steps() -> void:
 		{"name": "P02-air-accel", "wait": 2.0, "setup": _phys_s_air_run, "check": _phys_c_air_accel},
 		{"name": "P03-analog-half", "wait": 0.8, "setup": _phys_s_analog, "check": _phys_c_analog},
 		{"name": "P04a-ground-run", "wait": 1.0, "setup": _phys_s_ground_stop_run, "check": _phys_c_ground_run},
-		{"name": "P04b-ground-stop", "wait": 1.0, "setup": _phys_s_ground_stop_release, "check": _phys_c_ground_stop},
+		{"name": "P04b-ground-stop", "wait": 1.0, "setup": _phys_s_ground_stop_release, "check": _phys_c_ground_stop}, # landing-friction patch: cut to 15% on landing, so stop dist is shorter
+		{"name": "P04c-landing-friction", "wait": 0.8, "setup": _phys_s_landing_friction, "check": _phys_c_landing_friction},
 		{"name": "P05a-air-run", "wait": 0.1, "setup": _phys_s_air_slide, "check": _phys_c_air_run},
 		{"name": "P05b-air-slide", "wait": 0.9, "setup": _phys_s_air_slide_release, "check": _phys_c_air_slide},
 		{"name": "P06-terminal-velocity", "wait": 4.0, "setup": _phys_s_fall, "check": _phys_c_terminal},
@@ -268,14 +269,35 @@ func _phys_s_ground_stop_release() -> void:
 func _phys_c_ground_stop() -> Array:
 	var lp = _phys_lp()
 	var dist: float = lp.position.x - float(_phys_data.get("stop_x0", 0.0))
-	# QA-141: reference damping is only 0.598/s (was drag 8.0), so the
-	# stop is slow: after 1.0 s vel.x ~= 250 x e^-0.6 = 137 and the
-	# slide is ~188 px. The 1.0 s wait + wide bands cover physics
-	# at half rate (vel.x ~185, dist ~108 then). The distance is
+	# Landing-friction patch: on landing with no move input, vel.x is
+	# cut to 15%, so the stop distance is much shorter than the
+	# reference 0.6/s damping alone. The ground-stop dist is still
 	# stored for the air-slide ratio check (P05b).
 	_phys_data["ground_stop_dist"] = dist
 	return [absf(lp.velocity.x) < 200.0 and dist < 220.0,
-		"ground stop: vel.x=%d dist=%.0f px after 1.0 s (want <200 and <220 px, reference damping 0.6/s)" % [round(lp.velocity.x), dist]]
+		"ground stop: vel.x=%d dist=%.0f px after 1.0 s (want <200 vel and <220 px)" % [round(lp.velocity.x), dist]]
+
+
+func _phys_s_landing_friction() -> void:
+	# P04c: drop the player from 200 px with horizontal velocity 250
+	# and NO move input. On landing the friction patch must cut
+	# vel.x to 15% (~37 px/s). After 0.8 s of ground drag the
+	# player must have slid less than 80 px total.
+	var floor_top := float((g.MAPS[g.map_id]["platforms"] as Array)[0].position.y)
+	_phys_teleport(Vector2(600.0, floor_top - 200.0))
+	var lp = _phys_lp()
+	lp.velocity = Vector2(250.0, 0.0)
+	_phys_data["lf_x0"] = 600.0
+
+
+func _phys_c_landing_friction() -> Array:
+	var lp = _phys_lp()
+	var dist: float = absf(lp.position.x - float(_phys_data.get("lf_x0", 600.0)))
+	# After landing the cut leaves ~37 px/s; 0.8 s of drag brings it
+	# to ~21 px/s, total slide < 80 px. Without the patch the slide
+	# would be ~175 px (250 px/s x 0.6/s damping for 0.8 s).
+	var ok: bool = dist < 80.0 and absf(lp.velocity.x) < 60.0
+	return [ok, "landing friction: slide=%.0f px vel.x=%d (want <80 px and <60 px/s after cut to 15%%)" % [dist, round(lp.velocity.x)]]
 
 
 func _phys_s_air_slide() -> void:

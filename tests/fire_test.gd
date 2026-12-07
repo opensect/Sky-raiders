@@ -133,6 +133,8 @@ func _firetest_build_steps() -> void:
 		{"name": "RIFLE-STRAIGHT-2S-HOLD", "wait": 2.5, "setup": _ft_s_rifle_straight, "check": _ft_c_rifle_straight},
 		{"name": "SMG-SPREAD-TIGHT", "wait": 0.7, "setup": _ft_s_smg_spread, "check": _ft_c_smg_spread},
 		{"name": "ROCKET-STRAIGHT", "wait": 0.5, "setup": _ft_s_rocket_straight, "check": _ft_c_rocket_straight},
+		{"name": "ROCKET-NO-SELF-HIT", "wait": 0.3, "setup": _ft_s_rocket_no_self_hit, "check": _ft_c_rocket_no_self_hit},
+		{"name": "ROCKET-NO-SELF-HIT", "wait": 0.3, "setup": _ft_s_rocket_no_self_hit, "check": _ft_c_rocket_no_self_hit},
 		{"name": "SNIPER-SIGHT-LINE", "wait": 0.8, "setup": _ft_s_sniper_scope, "check": _ft_c_sniper_scope},
 		{"name": "BULLET-INSIDE-GEOMETRY", "wait": 0.3, "setup": _ft_s_bullet_inside, "check": _ft_c_bullet_inside},
 		{"name": "BULLET-SIZE-80PCT", "wait": 0.15, "setup": _ft_s_bullet_size, "check": _ft_c_bullet_size},
@@ -788,14 +790,46 @@ func _ft_c_rocket_straight() -> Array:
 	if rocket != null:
 		var ang := absf(float(rocket.velocity.angle()))
 		var vy := absf(float(rocket.velocity.y))
+		# Owner-exclusion fix: the rocket sweep ray now excludes the
+		# owner's RID so it cannot self-hit on spawn. Still flies
+		# straight (grav 0, no inheritance) — same bounds.
 		ok = ang < 0.02 and vy < 5.0 and float(rocket.grav) == 0.0
-		detail = "rocket angle=%.3f rad vy=%.1f grav=%.0f (want ~0 / ~0 / 0)" % [ang, vy, float(rocket.grav)]
+		detail = "rocket angle=%.3f rad vy=%.1f grav=%.0f (want ~0/~0/0, owner excluded from sweep)" % [ang, vy, float(rocket.grav)]
 	_ft_release_aim()
 	_ft_release_fire()
 	return [ok, detail]
 
 
-# QA-105 (v3.8): aiming the sniper shows the sight line. QA-143:
+# Rocket self-hit fix: the rocket's sweep ray now excludes the
+# owner's RID. Fire a rocket while standing still — the old bug
+# caused an immediate self-detonation (health drop) on the same
+# frame the rocket spawned. After the fix the owner's health must
+# be unchanged and the rocket must still be flying at 0.3 s.
+func _ft_s_rocket_no_self_hit() -> void:
+	var lp = _ft_lp()
+	if not lp.alive:
+		lp._respawn()
+	lp.health = 100
+	lp._spawn_protect_timer = 0.0
+	_ft_set_weapon(4)
+	_ft_teleport(Vector2(1500, 300))
+	_fire_shots_before = lp._shots_fired
+	_ft_press_aim(Vector2(60, 0))
+	_ft_press_fire()
+
+
+func _ft_c_rocket_no_self_hit() -> Array:
+	var lp = _ft_lp()
+	_ft_release_aim()
+	_ft_release_fire()
+	var still_flying := false
+	for b in g.bullets_node.get_children():
+		if b.active and int(b.owner_id) == lp.peer_id and int(b.kind) == 4:
+			still_flying = true
+			break
+	var health_ok: bool = lp.health == 100
+	var ok: bool = health_ok and still_flying
+	return [ok, "rocket no-self-hit: health=%d (want 100) rocket_flying=%s (want true)" % [lp.health, str(still_flying)]] QA-143:
 # scoping was removed, so this now checks the camera stays at 1.0x
 # (no zoom) and the sight line shows after 0.8 s.
 func _ft_s_sniper_scope() -> void:

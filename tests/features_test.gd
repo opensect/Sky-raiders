@@ -80,6 +80,7 @@ func _featurestest_build_steps() -> void:
 		{"name": "SPECTATOR", "wait": 0.6, "setup": _ft_s_spectator, "check": _ft_c_spectator},
 		{"name": "SCOREBOARD", "wait": 0.2, "setup": _ft_s_scoreboard, "check": _ft_c_scoreboard},
 		{"name": "FIRE-LAYOUT", "wait": 0.2, "setup": _ft_s_firelayout, "check": _ft_c_firelayout},
+		{"name": "WEAPON-PANEL-GRID", "wait": 0.2, "setup": _ft_s_weapon_panel_grid, "check": _ft_c_weapon_panel_grid},
 		{"name": "HUD-READOUTS", "wait": 0.3, "setup": g.fire_test._ft_s_noop, "check": _ft_c_hud},
 	]
 	# QA-112/114/115 (v3.9): Skyfall steps — only on map 4. The
@@ -533,4 +534,38 @@ func _ft_c_hud() -> Array:
 	var ammo_ok: bool = "/" in g.weapon_label.text
 	var hp_ok: bool = g.hp_bar.ink == g.UI_SUCCESS
 	return [kd_ok and ammo_ok and hp_ok, "kd='%s' ammo='%s' hp_ink_green=%s" % [g._kd_label.text if g._kd_label != null else "?", g.weapon_label.text, hp_ok]]
+
+
+func _ft_s_weapon_panel_grid() -> void:
+	g.hud_screens._show_weapon_panel(true)
+
+
+func _ft_c_weapon_panel_grid() -> Array:
+	# The redesigned weapon panel uses a grid layout: a header row
+	# with column labels (WEAPON / DMG / RATE/s / MAG / RELOAD / TYPE)
+	# and one HBoxContainer row per weapon. Verify the panel is
+	# visible, the header labels exist, and every weapon has a row.
+	var panel_ok: bool = g._weapon_panel != null and g._weapon_panel.visible
+	var header_ok := false
+	var row_count := 0
+	if g._weapon_list != null:
+		for c in g._weapon_list.get_children():
+			if c is HBoxContainer:
+				row_count += 1
+	# Check the header row exists in the panel's VBox (sibling of _weapon_list).
+	if g._weapon_panel != null:
+		for vbox in g._weapon_panel.get_children():
+			if not (vbox is VBoxContainer):
+				continue
+			for child in (vbox as VBoxContainer).get_children():
+				if child is HBoxContainer:
+					for lbl in child.get_children():
+						if lbl is Label and String((lbl as Label).text) == "DMG":
+							header_ok = true
+	var weapon_count: int = WeaponData.TABLE.size()
+	# Each weapon produces one HBox row + one ColorRect separator.
+	var rows_ok: bool = row_count == weapon_count
+	g.hud_screens._show_weapon_panel(false)
+	var ok: bool = panel_ok and header_ok and rows_ok
+	return [ok, "weapon panel: visible=%s header_DMG=%s rows=%d (want %d)" % [str(panel_ok), str(header_ok), row_count, weapon_count]]
 
