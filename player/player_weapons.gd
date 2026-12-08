@@ -397,6 +397,16 @@ func throw_grenade() -> void:
 	p._play_sound("click")
 
 
+# Muzzle validation must tolerate the host copy lagging behind the owning
+# client's true position (30/s snapshots + Wi-Fi jitter): the copy trails by
+# roughly velocity * lag, so a fixed 80 px limit rejected every shot from a
+# moving client (muzzle ~46 px + lag). The limit grows with the copy's speed
+# (0.2 s of travel); standing still it stays 80 px, so a spoofed long-range
+# shot is still rejected.
+func _muzzle_limit() -> float:
+	return 80.0 + p.velocity.length() * 0.2
+
+
 func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: int, owner_id: int, shot_no: int, bvel: Vector2 = Vector2.INF) -> void:
 	var sender: int = p.multiplayer.get_remote_sender_id()
 	var game = p.get_game_node()
@@ -415,8 +425,7 @@ func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: i
 			return
 		if not is_finite(speed) or not is_finite(float(damage)) or dir.length_squared() < 0.5 or dir.length_squared() > 1.5:
 			return
-		var muzzle_limit := 80.0
-		if pos.distance_to(p.global_position) > muzzle_limit:
+		if pos.distance_to(p.global_position) > _muzzle_limit():
 			return
 		var authoritative_weapon: Dictionary = p.WEAPONS[kind]
 		var rep_mag := clampi(p.mag_ammo, 0, int(authoritative_weapon.get("mag", 0)))
