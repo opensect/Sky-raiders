@@ -199,7 +199,7 @@ func _my_lobby_info() -> Dictionary:
 func register_lobby_player(info: Dictionary) -> void:
 	if not m.multiplayer.is_server():
 		return
-	var sender = m.multiplayer.get_remote_sender_id()
+	var sender: int = m.multiplayer.get_remote_sender_id()
 	# Room full?
 	if m._lobby_players.size() >= GameData.max_players:
 		m.rpc_id(sender, "join_rejected", "Room is full.")
@@ -241,7 +241,7 @@ func join_rejected(reason: String) -> void:
 func set_ready(ready: bool) -> void:
 	if not m.multiplayer.is_server():
 		return
-	var sender = m.multiplayer.get_remote_sender_id()
+	var sender: int = m.multiplayer.get_remote_sender_id()
 	if m._lobby_players.has(sender):
 		m._lobby_players[sender]["ready"] = ready
 		_broadcast_lobby()
@@ -298,17 +298,22 @@ func _broadcast_lobby() -> void:
 
 
 func lobby_update(players: Dictionary, settings: Dictionary) -> void:
+	var sender: int = m.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if players.size() > 12:
+		return
 	m._lobby_players = players
-	GameData.map_id = int(settings.get("map", GameData.map_id))
+	GameData.map_id = clampi(int(settings.get("map", GameData.map_id)), 0, MapData.MAPS.size() - 1)
 	# QA-107 (v3.8): clamp the mode — a lobby hosted on v3.7 could
 	# still send mode 4 (Capture the Flag, removed), and a stale
 	# saved value would break MODE_NAMES[4].
 	GameData.game_mode = clampi(int(settings.get("mode", GameData.game_mode)), 0, GameData.MODE_NAMES.size() - 1)
-	GameData.kill_limit = int(settings.get("limit", GameData.kill_limit))
-	GameData.match_minutes = int(settings.get("minutes", GameData.match_minutes))
-	GameData.max_players = int(settings.get("max", GameData.max_players))
+	GameData.kill_limit = clampi(int(settings.get("limit", GameData.kill_limit)), 1, 100)
+	GameData.match_minutes = clampi(int(settings.get("minutes", GameData.match_minutes)), 1, 60)
+	GameData.max_players = clampi(int(settings.get("max", GameData.max_players)), 2, 12)
 	GameData.friendly_fire = bool(settings.get("ff", GameData.friendly_fire))
-	GameData.room_name = str(settings.get("room", GameData.room_name))
+	GameData.room_name = LanDiscovery.sanitise(str(settings.get("room", GameData.room_name)))
 	GameData.room_private = bool(settings.get("private", GameData.room_private))
 	m.menu_lobby_setup._refresh_lobby_buttons()
 	m.menu_lobby_setup._refresh_lobby_list()
@@ -379,6 +384,15 @@ func start_match(map_id: int, mode: int, kill_limit: int, minutes: int) -> void:
 	# would call change_scene_to_file again unguarded. The flag is
 	# per main-scene instance (a fresh instance is created when the
 	# game returns to the menu), and _leave_lobby clears it.
+	var sender: int = m.multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if map_id < 0 or map_id >= MapData.MAPS.size():
+		return
+	if mode < 0 or mode >= GameData.MODE_NAMES.size():
+		return
+	if kill_limit < 1 or kill_limit > 100 or minutes < 1 or minutes > 60:
+		return
 	if m._match_started:
 		return
 	m._match_started = true

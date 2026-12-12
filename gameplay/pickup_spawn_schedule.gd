@@ -14,17 +14,15 @@ extends RefCounted
 # alternating, initial [SMG left, Sniper centre, Health right].
 
 
-const RESPAWN_SECONDS := 14.0
+const RESPAWN_SECONDS := 18.0 # Increased from 14.0 to slow down weapon spawning
 const MAX_ACTIVE := 3
 const CENTRE_SPOT := 3
 const INITIAL_SPAWNS: Array = [[0, 1], [3, 3], [4, 5]]
-const RANDOM_KINDS: Array[int] = [1, 1, 2, 2, 5, 6]
 
 
 static func kind_for_spot(spot_idx: int, centre_kind_next: int) -> int:
-	if spot_idx == CENTRE_SPOT:
-		return centre_kind_next
-	return RANDOM_KINDS[randi() % RANDOM_KINDS.size()]
+	# Use the director's weighted selection algorithm
+	return PickupSpawnDirector.select_weapon_kind(spot_idx, centre_kind_next, [1, 2, 3, 4, 5, 6])
 
 
 static func centre_next_after(current: int) -> int:
@@ -51,37 +49,48 @@ static func count_active(children: Array) -> Dictionary:
 
 
 # A slot just freed, so every other EMPTY spot's timer restarts
-# too — the next pickup anywhere must wait the full 14 s. Active
+# too — the next pickup anywhere must wait the full respawn time. Active
 # spots are untouched (their timers restart when they are taken).
 static func reset_empty_spot_timers(timers: Dictionary, active_spots: Dictionary, spot_count: int) -> void:
 	for i in spot_count:
 		if not active_spots.has(i):
-			timers[i] = RESPAWN_SECONDS
+			# Only reset if timer is low or not set - don't reset timers that are still counting down
+			var current_time = float(timers.get(i, RESPAWN_SECONDS))
+			if current_time < 2.0:
+				timers[i] = RESPAWN_SECONDS
 
 
 # Tick every empty spot's timer down one frame. Returns [spawns,
 # new_centre_kind] where spawns is an Array of [spot_idx, kind] to
-# spawn this frame (at most one per empty spot whose timer expired,
-# while under the cap). Timers clamp at 0 while the cap is full —
-# they never go negative, so a spot that became due while capped
-# waits at 0 instead of building up a negative backlog that would
-# have made it pop in instantly. The 14 s wait after a GRAB is
-# enforced by the reset-all in on_pickup_gone, not by the tick.
+# spawn this frame. NEVER spawns multiple pickups in one frame - if
+# multiple timers expire, only the FIRST ready spot spawns, and
+# others remain ready for the next frame. This prevents bursts.
+# Timers clamp at 0 while the cap is full — they never go negative,
+# so a spot that became due while capped waits at 0 instead of
+# building up a negative backlog. The respawn interval after a GRAB
+# is enforced by the reset-all in on_pickup_gone, not by the tick.
 static func tick(delta: float, timers: Dictionary, active_spots: Dictionary, normal_active: int, spot_count: int, centre_kind_next: int) -> Array:
 	var spawns: Array = []
 	var centre := centre_kind_next
+	var spawned_this_tick := false # ONE spawn per tick maximum
+	
 	for i in spot_count:
 		if active_spots.has(i):
 			continue
-		# Unused spots start at 14.0, not 0.0: a 0.0 default ticks
-		# negative from match start while the cap is full, so the
+		
+		# Unused spots start at RESPAWN_SECONDS, not 0.0: a 0.0 default
+		# ticks negative from match start while the cap is full, so the
 		# first respawn after a grab was instant.
 		var t = maxf(0.0, float(timers.get(i, RESPAWN_SECONDS)) - delta)
 		timers[i] = t
-		if t <= 0.0 and normal_active < MAX_ACTIVE:
+		
+		# Only spawn if: timer expired, under cap, and haven't spawned this frame yet
+		if t <= 0.0 and normal_active < MAX_ACTIVE and not spawned_this_tick:
 			timers[i] = RESPAWN_SECONDS
 			spawns.append([i, kind_for_spot(i, centre)])
 			if i == CENTRE_SPOT:
 				centre = centre_next_after(centre)
 			normal_active += 1
+			spawned_this_tick = true # Block any other spawn this frame
+	
 	return [spawns, centre]

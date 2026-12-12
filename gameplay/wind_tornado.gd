@@ -46,10 +46,12 @@ func setup(game: Node, dir_x: float, activator_peer: int, activator_team: int) -
 	_dir_x = 1.0 if dir_x >= 0.0 else -1.0
 	_activator_peer = activator_peer
 	_activator_team = activator_team
+	print("[WindTornado] Setup complete - dir_x: ", _dir_x, " at pos: ", position)
 
 
 func _ready() -> void:
 	z_index = 6
+	print("[WindTornado] _ready called at position: ", position, " with dir: ", _dir_x)
 	
 	# Main tornado animation (fire frames)
 	var frames := SpriteFrames.new()
@@ -82,8 +84,13 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	var step: float = SPEED * delta
+	var old_x := position.x
 	position.x += _dir_x * step
 	_travelled += step
+	
+	# Debug: Log position change every 0.3 seconds
+	if int(_age / 0.3) != int((_age - delta) / 0.3):
+		print("[WindTornado] age: ", snappedf(_age, 0.01), "s pos: ", position, " moved: ", position.x - old_x, " dir: ", _dir_x)
 	
 	# Animate tornado: scale pulsing + rotation for dynamic movement feel
 	if _spin != null:

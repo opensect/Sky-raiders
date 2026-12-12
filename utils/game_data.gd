@@ -32,6 +32,7 @@ const LAYOUT_LEFT_HANDED := 1
 const LAYOUT_COMPACT := 2
 const LAYOUT_NAMES := ["Default", "Left-handed", "Compact"]
 static var controller_layout: int = LAYOUT_DEFAULT
+static var last_session_token: String = "" # Reconnection support
 
 
 static func normalize_controller_layout(v: int) -> int:

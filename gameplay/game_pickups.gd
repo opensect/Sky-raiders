@@ -13,10 +13,12 @@ extends RefCounted
 
 
 var g # the owner (game.gd)
+var spawn_director: PickupSpawnDirector # Centralized spawn validation and scheduling
 
 
 func _init(owner) -> void:
 	g = owner
+	spawn_director = PickupSpawnDirector.new(owner)
 
 
 func _spawn_initial_pickups() -> void:
@@ -26,7 +28,11 @@ func _spawn_initial_pickups() -> void:
 	# from the first seconds.
 	if not g.multiplayer.is_server():
 		return
+	
+	# Stagger timers to prevent synchronized spawns
 	var spots: Array = g.MAPS[g.map_id]["pickups"]
+	PickupSpawnDirector.stagger_initial_timers(g._pickup_spot_timers, spots.size(), PickupSpawnSchedule.RESPAWN_SECONDS)
+	
 	# [spot, kind]: SMG on the left, SNIPER pinned to the centre
 	# spot (index 3), Health on the right.
 	for pair in PickupSpawnSchedule.INITIAL_SPAWNS:
@@ -36,6 +42,13 @@ func _spawn_initial_pickups() -> void:
 
 func _spawn_pickup_at(spot_idx: int, kind: int) -> void:
 	var spots: Array = g.MAPS[g.map_id]["pickups"]
+	
+	# Request spawn approval from director
+	if not spawn_director.request_normal_spawn(spot_idx, kind):
+		# Spawn was deferred - director will retry later
+		return
+	
+	# Approved - execute spawn
 	var pos: Vector2 = spots[spot_idx % spots.size()]
 	var pname := "pickup_" + str(Time.get_ticks_msec()) + "_" + str(spot_idx)
 	g._test_weapon_spawns += 1
@@ -79,14 +92,17 @@ func _send_all_pickups_to(peer_id: int) -> void:
 func spawn_dropped_pickup(pos: Vector2, kind: int, fallback_pos: Vector2 = Vector2.INF) -> void:
 	if not g.multiplayer.is_server():
 		return
-	# A drop 110 px behind the aim can land inside a wall, platform
-	# or crate — the pickup then floats inside solid geometry where
-	# no player can ever reach it. Step the point back toward the
-	# player until it is clear of solid, else drop it at the
-	# player's feet (the player is standing there, so it is clear).
-	var drop_pos := _clear_drop_pos(pos, fallback_pos)
+	
+	# Request validated position from director
+	var validated_pos := spawn_director.request_dropped_weapon_spawn(pos, kind, fallback_pos)
+	
+	if validated_pos == Vector2.INF:
+		# No valid position found - skip this drop
+		return
+	
+	# Execute spawn at validated position
 	var pname := "drop_" + str(Time.get_ticks_msec()) + "_" + str(kind) + "_" + str(randi())
-	spawn_pickup(drop_pos, kind, -1, pname)
+	spawn_pickup(validated_pos, kind, -1, pname)
 
 
 func _clear_drop_pos(pos: Vector2, fallback_pos: Vector2) -> Vector2:
@@ -162,10 +178,14 @@ func on_pickup_gone(spot_idx: int, grabbed: bool = true) -> void:
 func _update_pickup_spawn(delta: float) -> void:
 	if not g.multiplayer.is_server() or g.match_over:
 		return
+	
+	# Process pending spawns from the director
+	spawn_director.process_pending_spawns(delta)
+	
 	if not g._initial_pickups_done:
 		g._initial_pickups_done = true
 		_spawn_initial_pickups()
-	# Per-spot timers (GAP-37): each spot respawns 14 s after its
+	# Per-spot timers (GAP-37): each spot respawns after its
 	# pickup was collected/despawned; total active never exceeds the cap.
 	# Kinds 1-6 share the three-pickup cap; Skyfall power-ups
 	# (kind 8+) have a separate cap and cooldown.

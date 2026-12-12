@@ -157,14 +157,18 @@ func apply_wind_sweep(centre: Vector2, throw_vec: Vector2) -> void:
 # Returns true when the strike fired, false when the target failed
 # re-validation (the caller refunds the slot — QA-143).
 func _do_thunder_strike(target: Node2D) -> bool:
+	print("[Thunder Strike] _do_thunder_strike called with target: ", target)
 	var game = p.get_game_node()
 	if game == null or target == null or not is_instance_valid(target):
+		print("[Thunder Strike] Failed - game or target invalid")
 		return false
 	if game.has_method("_sf_validate_powerup_target") and not game._sf_validate_powerup_target(p, target, 12):
+		print("[Thunder Strike] Failed - target validation failed")
 		return false
 	if game.has_method("show_thunder_strike_fx"):
 		game.rpc("show_thunder_strike_fx", target.global_position)
 	var dmg := maxi(1, int(ceil(float(target.health) * 0.5)))
+	print("[Thunder Strike] Dealing ", dmg, " damage to target")
 	var dir: Vector2 = (target.global_position - p.global_position).normalized()
 	# Bullet routing (bullet.gd): direct when the victim is
 	# locally owned, RPC to the owning peer otherwise — and a
@@ -175,4 +179,5 @@ func _do_thunder_strike(target: Node2D) -> bool:
 		target.take_hit(dmg, p.peer_id, dir, 250.0, game.next_damage_event_id())
 	else:
 		target.rpc_id(auth, "take_hit", dmg, p.peer_id, dir, 250.0, game.next_damage_event_id()) # was 150 — too weak to feel impactful
+	print("[Thunder Strike] Strike completed successfully")
 	return true

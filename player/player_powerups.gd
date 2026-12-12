@@ -186,24 +186,31 @@ func _pu_feed(text: String) -> void:
 # since 2026-12-05 Wind Blast is a tornado projectile that always
 # fires in the facing direction, no target needed.
 func activate_slot(idx: int) -> bool:
+	print("[PowerupActivation] activate_slot called - idx: ", idx, " alive: ", p.alive, " stored: ", p.stored_boosts)
 	# Slot input can arrive during the death/respawn transition.
 	# Never consume a stored boost unless its owner is alive in the match.
 	if not p.alive:
 		return false
 	if idx < 0 or idx >= p.stored_boosts.size():
+		print("[PowerupActivation] Invalid slot index")
 		return false
 	var kind: int = p.stored_boosts[idx]
+	print("[PowerupActivation] Kind: ", kind, " is_server: ", p.multiplayer.is_server())
 	if p.multiplayer.has_multiplayer_peer() and not p.multiplayer.is_server():
 		if _activation_pending:
+			print("[PowerupActivation] Activation already pending")
 			return false
 		_activation_pending = true
 		_activation_pending_left = 2.5 # was 1.5 — extra time for laggy LAN hosts to respond
+		print("[PowerupActivation] Sending RPC to server - idx: ", idx, " kind: ", kind)
 		p.rpc_id(1, "request_powerup_activation", idx, kind)
 		return true
 	var result: Array = _try_activate_slot(idx, kind)
 	if not bool(result[0]):
 		_pu_feed(str(result[1]))
+		print("[PowerupActivation] Activation failed: ", result[1])
 		return false
+	print("[PowerupActivation] Activation succeeded")
 	return true
 
 
@@ -238,12 +245,16 @@ func _try_activate_slot(idx: int, expected_kind: int) -> Array:
 		var tgt: Node2D = null
 		if game0 != null and game0.has_method("_sf_find_powerup_target"):
 			tgt = game0._sf_find_powerup_target(p, kind)
+		print("[Thunder Strike] Target search result: ", tgt)
 		if tgt == null:
+			print("[Thunder Strike] No target found - returning 'No enemy on your platform'")
 			return [false, "No enemy on your platform"]
 		p.stored_boosts.remove_at(idx)
 		if _apply_instant(kind, tgt):
+			print("[Thunder Strike] Successfully fired at target: ", tgt.name if tgt else "none")
 			return [true, ""]
 		p.stored_boosts.insert(idx, kind)
+		print("[Thunder Strike] _apply_instant failed - refunding slot")
 		return [false, "Target moved out of range"]
 	return [false, "Unknown power-up"]
 

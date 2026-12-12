@@ -274,8 +274,8 @@ func _update_skyfall_powerups(delta: float) -> void:
 		var initial_spots: Array = g.SF_POWERUP_INITIAL_SPOTS if g.map_id == GameData.SKYFALL_MAP_ID else []
 		for si in initial_spots:
 			_spawn_skyfall_powerup(si)
-		for i in spots.size():
-			g._sf_pickup_timers[i] = g.SF_POWERUP_COOLDOWN
+		# Stagger power-up timers to prevent synchronized spawns
+		PickupSpawnDirector.stagger_initial_timers(g._sf_pickup_timers, spots.size(), g.SF_POWERUP_COOLDOWN)
 		return
 	var active := 0
 	var active_spots := {}
@@ -287,6 +287,10 @@ func _update_skyfall_powerups(delta: float) -> void:
 				active_spots[spot_index - 100] = true
 	if active >= g.SF_POWERUP_MAX_ACTIVE:
 		return
+	
+	# ONE spawn per frame at most (prevent bursts)
+	var spawned_this_frame := false
+	
 	for i in spots.size():
 		# A spot owns at most one live pickup. This also covers delayed
 		# despawns and avoids duplicate pickups from network timing.
@@ -294,19 +298,28 @@ func _update_skyfall_powerups(delta: float) -> void:
 			continue
 		var t = float(g._sf_pickup_timers.get(i, 0.0)) - delta
 		g._sf_pickup_timers[i] = t
-		if t <= 0.0:
+		if t <= 0.0 and not spawned_this_frame:
 			g._sf_pickup_timers[i] = g.SF_POWERUP_COOLDOWN
 			_spawn_skyfall_powerup(i)
-			return # one spawn per frame at most
+			spawned_this_frame = true
+			return # ONE spawn per frame maximum
 
 
 func _spawn_skyfall_powerup(spot_idx: int) -> void:
 	var spots: Array = g.MAPS[g.map_id].get("powerup_spots", g.MAPS[g.map_id].get("skyfall_pickups", []))
 	if spot_idx < 0 or spot_idx >= spots.size():
 		return
+	
 	var spot: Array = spots[spot_idx]
-	var pos := Vector2(float(spot[0]), float(spot[1]))
 	var kind := int(spot[2])
+	
+	# Request spawn approval from director
+	if not g.game_pickups.spawn_director.request_powerup_spawn(spot_idx, kind):
+		# Spawn was deferred - director will retry later
+		return
+	
+	# Approved - execute spawn
+	var pos := Vector2(float(spot[0]), float(spot[1]))
 	var pname := "powerup_" + str(Time.get_ticks_msec()) + "_" + str(spot_idx)
 	# Spot index 100+ keeps power-ups out of the standard weapon
 	# spot timers (on_pickup_gone routes 100+ to the power-up timer).

@@ -109,7 +109,7 @@ var kills: int = 0
 var deaths: int = 0
 var weapon: int = 0
 var mag_ammo: int = int(WEAPONS[0]["mag"]) # QA-141: spawn clip = the rifle's TABLE mag (35, reference AK47) — was a hardcoded 30, which matched the old TABLE mag 30 but went stale when the TABLE moved to 35; _respawn already sets the full TABLE mag, so the first life must too, or the HUD reads 30/90 on spawn and 35/90 after the first death.
-var grenades: int = 2
+var grenades: int = 4
 var alive: bool = true
 var fuel: float = FUEL_MAX
 var reloading: bool = false

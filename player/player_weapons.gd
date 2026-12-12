@@ -435,7 +435,11 @@ func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: i
 		# only decrement and the copy's mag is set from the ledger.
 		var local_shot: bool = sender == p.multiplayer.get_unique_id()
 		var reported_mag: int = mini(rep_mag + 1, int(authoritative_weapon.get("mag", 0))) if local_shot else rep_mag
-		if not game.shooting_sync.validate_shot(sender, kind, reported_mag, shot_no):
+		var validation_result: Dictionary = game.shooting_sync.validate_shot(sender, kind, reported_mag, shot_no)
+		if not validation_result.get("accepted", false):
+			# Log rejection reason for debugging
+			if OS.is_debug_build():
+				push_warning("Shot rejected from peer %d: %s" % [sender, validation_result.get("reason", "unknown")])
 			return
 		if not local_shot:
 			p.mag_ammo = game.shooting_sync.magazine_remaining(sender, kind)
@@ -486,7 +490,12 @@ func spawn_grenade(pos: Vector2, dir: Vector2, owner_id: int, thrower_vel: Vecto
 	if not p.multiplayer.is_server() and sender != 0 and sender != 1:
 		return
 	if p.multiplayer.is_server() and sender > 0:
-		if sender != p.peer_id or owner_id != p.peer_id or not p.alive or p.grenades <= 0:
+		if sender != p.peer_id or owner_id != p.peer_id or not p.alive:
+			return
+		# Check grenades BEFORE local decrement for host, AFTER for clients
+		var is_local_throw: bool = sender == p.multiplayer.get_unique_id()
+		var check_grenades: int = p.grenades + 1 if is_local_throw else p.grenades
+		if check_grenades <= 0:
 			return
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - _last_server_grenade_at < 0.45:
@@ -496,7 +505,9 @@ func spawn_grenade(pos: Vector2, dir: Vector2, owner_id: int, thrower_vel: Vecto
 		if dir.length_squared() < 0.5 or dir.length_squared() > 1.5 or thrower_vel.length() > PhysicsConfig.SPEED_AIR * 2.0:
 			return
 		_last_server_grenade_at = now
-		p.grenades -= 1
+		# Only decrement if NOT a local throw (local already decremented)
+		if not is_local_throw:
+			p.grenades -= 1
 		owner_id = p.peer_id
 		pos = p.global_position + Vector2(0.0, -7.0)
 		dir = dir.normalized()

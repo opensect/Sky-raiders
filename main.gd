@@ -814,6 +814,9 @@ func _broadcast_lobby() -> void:
 
 @rpc("any_peer", "call_local")
 func lobby_update(players: Dictionary, settings: Dictionary) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	return menu_net.lobby_update(players, settings)
 
 
@@ -839,6 +842,9 @@ func _on_lobby_practice_pressed() -> void:
 
 @rpc("any_peer", "call_local")
 func start_match(map_id: int, mode: int, kill_limit: int, minutes: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
 	return menu_net.start_match(map_id, mode, kill_limit, minutes)
 
 
