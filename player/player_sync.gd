@@ -292,12 +292,15 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 		return
 	
 	# CLIENT/REMOTE BRANCH: Apply authoritative state
+	var local_owner: bool = p.is_local_player()
 	p.sync_position = packet_pos
 	p.sync_velocity = packet_vel
-	p.aim_angle = wrapf(packet_aim, -PI, PI)
+	if not local_owner:
+		p.aim_angle = wrapf(packet_aim, -PI, PI)
 	
 	var packet_facing := int(snap.get("face", p.facing))
-	p.facing = -1 if packet_facing < 0 else 1
+	if not local_owner:
+		p.facing = -1 if packet_facing < 0 else 1
 	
 	# Synced gameplay state
 	p._remote_jetpacking = bool(int(snap.get("jet", 1 if p._remote_jetpacking else 0)))
@@ -306,7 +309,7 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	p._remote_airborne = bool(int(snap.get("air", 1 if p._remote_airborne else 0)))
 	
 	var new_weapon := int(snap.get("wpn", p.weapon))
-	if new_weapon != p.weapon and new_weapon >= 0 and new_weapon < p.WEAPONS.size():
+	if not local_owner and new_weapon != p.weapon and new_weapon >= 0 and new_weapon < p.WEAPONS.size():
 		p.weapon = new_weapon
 		p._switch_dip_timer = 0.15
 		p._update_gun_texture()
@@ -323,12 +326,16 @@ func receive_move_snapshot(snap: Dictionary) -> void:
 	p.fuel = clampf(float(snap.get("fuel", p.fuel)), 0.0, p.FUEL_MAX)
 	p.life_state = clampi(int(snap.get("ls", p.life_state)), 0, 3)
 	var ammo_weapon := clampi(int(snap.get("wpn", p.weapon)), 0, p.WEAPONS.size() - 1)
-	p.mag_ammo = clampi(int(snap.get("mag", p.mag_ammo)), 0, int(p.WEAPONS[ammo_weapon]["mag"]))
+	if not local_owner:
+		p.mag_ammo = clampi(int(snap.get("mag", p.mag_ammo)), 0, int(p.WEAPONS[ammo_weapon]["mag"]))
 	p.grenades = clampi(int(snap.get("gr", p.grenades)), 0, 4)
 	p._owned_extra = owned_extra
 	p._reserve = reserve
 	p._mag_memory = mag_memory
-	p._shots_fired = clampi(int(snap.get("sf", p._shots_fired)), 0, 1000000)
+	# The owner generates shot IDs locally. Replacing this counter with a
+	# delayed host snapshot reuses IDs and makes the host reject new shots.
+	if not local_owner:
+		p._shots_fired = clampi(int(snap.get("sf", p._shots_fired)), 0, 1000000)
 	p._shots_hit = clampi(int(snap.get("sh", p._shots_hit)), 0, p._shots_fired)
 	
 	# Power-up state

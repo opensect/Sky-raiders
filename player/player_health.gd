@@ -63,6 +63,10 @@ func _apply_damage(amount: int, from_id: int, dir: Vector2, knockback: float, ev
 	if amount > 0:
 		p._regen_timer = HEALTH_REGEN_DELAY
 		_regen_accum = 0.0  # reset accumulator on damage
+		if p.is_local_player():
+			var game = p.get_game_node()
+			if game != null and game.game_hud != null:
+				game.game_hud.show_damage_direction(p, from_id)
 	if knockback > 0.0 and dir != Vector2.ZERO:
 		p.velocity += dir * knockback
 	p._hit_flash_timer = 0.09

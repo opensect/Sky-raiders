@@ -114,6 +114,7 @@ func _build_hud() -> void:
 	g.hud.layer = 10
 	g.hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	g.add_child(g.hud)
+	g.game_hud.install_damage_indicator(g.hud)
 
 	# QA-057: the top bar is three anchored sections, not one HBox —
 	# the right side is a real panel (its content is ~230 px tall,

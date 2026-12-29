@@ -10,16 +10,7 @@ extends RefCounted
 
 var m # the owner (main.gd)
 
-# v3.5 QA-059: the menu background is arena_clean.png — a plain
-# starry navy sky with mountain silhouettes and NO panel shapes.
-# The old arena_blue.png (Sky Brawl arena_map_02) had a rounded-rect
-# sign top-left and floating platform pills baked in; those showed
-# through the semi-transparent panels on every page as empty
-# "ghost boxes" (the v3.4 lobby's floating outlines). The old file
-# stays in the repo unused; nothing references it any more.
-# QA-089 (v3.7): richer military-arena-at-dusk menu background
-# (was the plain starry sky arena_clean.png). Dark and uncluttered
-# behind the menu UI — the detail lives at the edges and horizon.
+# Arena-at-dusk artwork for the menu background.
 const MENU_BG: Texture2D = preload("res://assets/backgrounds/menu_arena_command.svg")
 
 
@@ -29,15 +20,7 @@ func _init(owner) -> void:
 
 
 func _build_background() -> void:
-	# v3.2 NEON ARENA (THEME_SPEC.md §6): ONE imported image — the
-	# clean starry sky (arena_clean.png) — stretched full-rect,
-	# with a 0.55-alpha dark scrim over it so text stays readable.
-	# v3.5 QA-059: the old arena_blue.png is gone — its baked-in
-	# rounded-rect sign and platform pills showed through every
-	# semi-transparent panel as empty ghost boxes. This image has
-	# no rectangles, pills or outlines at all, so nothing can show
-	# through any more. The old procedural gradient sky + sun +
-	# ground band is gone too.
+	# Stretch the menu artwork to the viewport and darken it for readability.
 	var bg := TextureRect.new()
 	bg.texture = MENU_BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -9,6 +9,23 @@ extends RefCounted
 
 
 var g # the owner (game.gd)
+const DamageIndicator = preload("res://hud/damage_indicator.gd")
+var _damage_indicator
+
+
+func install_damage_indicator(layer: CanvasLayer) -> void:
+	_damage_indicator = DamageIndicator.new()
+	layer.add_child(_damage_indicator)
+
+
+func show_damage_direction(victim: Node2D, attacker_id: int) -> void:
+	if not is_instance_valid(_damage_indicator):
+		return
+	var attacker = g.players_node.get_node_or_null(str(attacker_id)) if attacker_id > 0 and attacker_id != int(victim.get("peer_id")) else null
+	var direction := Vector2.ZERO
+	if attacker != null:
+		direction = victim.global_position.direction_to(attacker.global_position)
+	_damage_indicator.pulse(direction)
 
 const POWERUP_NAMES := {8: "Shield", 9: "Speed Boost", 10: "Jetpack Boost", 11: "Wind Blast", 12: "Thunder Strike", 13: "Invisibility"}
 const POWERUP_TIPS := {

@@ -459,6 +459,9 @@ func spawn_bullet(pos: Vector2, dir: Vector2, speed: float, damage: int, kind: i
 		if not local_shot:
 			p.mag_ammo = game.shooting_sync.magazine_remaining(sender, kind)
 			p._mag_memory[kind] = p.mag_ammo
+			# Count accepted trigger pulls once, even for multiple pellets.
+			if shot_no % 10 == 0:
+				p._shots_fired += 1
 		# Weapon properties and ownership come from the server's table/player.
 		dir = dir.normalized()
 		speed = float(authoritative_weapon["speed"])

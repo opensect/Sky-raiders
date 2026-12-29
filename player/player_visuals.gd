@@ -67,7 +67,6 @@ const FLAME_TEX_BOOST: Texture2D = preload("res://assets/user_assets_v3/jetpack_
 # gun-only, hurt is hit-flash only). The game has NO slide
 # animation - the slide frames in row 5 are unused (see BUGS.md
 # QA-137).
-const _QA137_PINGPONG := [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
 const _QA137_ANIM_CELLS := {
 	"idle": [Vector2i(1, 1), Vector2i(1, 2)],
 	"run": [Vector2i(1, 3), Vector2i(1, 4), Vector2i(1, 5), Vector2i(1, 6)],
@@ -270,10 +269,10 @@ func _make_sprite_frames() -> SpriteFrames:
 		# unchanged; only the animation rate moves.
 		"idle": [7.0, true],
 		"run": [12.0, true],
-		"jump": [12.0, true],
-		"fall": [8.0, true],
-		"shoot": [12.0, true],
-		"aim": [6.0, true],
+		"jump": [12.0, false],
+		"fall": [8.0, false],
+		"shoot": [12.0, false],
+		"aim": [6.0, false],
 		"jetpack": [12.0, true],
 		"die": [7.0, false],
 	}
@@ -285,13 +284,13 @@ func _make_sprite_frames() -> SpriteFrames:
 		sf.set_animation_speed(key, fps)
 		sf.set_animation_loop(key, loop)
 		var cells: Array = _QA137_ANIM_CELLS[key]
-		var count: int = 7 if key == "die" else 11
+		var order: Array = range(cells.size())
+		if key == "jetpack":
+			order.append_array(range(cells.size() - 2, 0, -1))
+		var count: int = order.size()
 		for i in count:
-			# die plays its 7 cells straight through; every other
-			# animation ping-pongs the source frames to 11 game
-			# frames, wrapping the index for groups with fewer
-			# than 6 source frames (idle/shoot/aim have 2).
-			var idx: int = i if key == "die" else _QA137_PINGPONG[i] % cells.size()
+		# Play each source frame in sequence, reversing the jetpack cycle.
+			var idx: int = order[i]
 			var cell: Vector2i = cells[idx]
 			var tex: Texture2D = load("res://assets/user_assets_v3/soldier_new_r%d_c%d.png" % [cell.x, cell.y])
 			sf.add_frame(key, tex)
@@ -449,11 +448,8 @@ func _update_remote_anim() -> void:
 
 func _play_anim(anim_name: String) -> void:
 	if p._current_anim == anim_name:
-		# Death plays once and stays on the last frame.
-		if anim_name == "die":
-			return
-		if p._sprite.is_playing():
-			return
+		# One-shot poses hold their last frame until the state changes.
+		return
 	p._current_anim = anim_name
 	p._sprite.play(anim_name)
 

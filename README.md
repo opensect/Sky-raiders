@@ -16,7 +16,11 @@ Wi-Fi (LAN). No accounts, no online servers, no matchmaking, no ads.
   scoreboard, MVP screen, map vote, profiles and room codes (FRAG-XXXX).
 - **Single-player Practice** lets you enter a map without creating a room.
 
-Version: **4.3** (versionCode 25). Package: `com.lanarena.shooter`.
+Version: **4.4** (versionCode 26). Package: `com.lanarena.shooter`.
+
+The HUD now indicates the direction of incoming damage. Character animations
+play their source frames in order, with airborne and aiming poses holding their
+final frame. Client shot counters remain stable during host synchronization.
 Full version history is in [CHANGELOG.md](CHANGELOG.md); the bug/fix log
 is in [BUGS.md](BUGS.md).
 
