@@ -158,7 +158,13 @@ func _fire() -> void:
 		var bvel: Vector2 = d * float(w["speed"])
 		if not bool(w["explosive"]):
 			bvel += p.velocity * PhysicsConfig.VELOCITY_INHERITANCE
-		p.rpc("spawn_bullet", muzzle, d, float(w["speed"]), int(w["damage"]), p.weapon, p.peer_id, p._shots_fired * 10 + i, bvel)
+		var shot_no: int = p._shots_fired * 10 + i
+		if p.multiplayer.is_server():
+			p.rpc("spawn_bullet", muzzle, d, float(w["speed"]), int(w["damage"]), p.weapon, p.peer_id, shot_no, bvel)
+		else:
+			# Predict locally, then send to the host for validation and relay.
+			spawn_bullet(muzzle, d, float(w["speed"]), int(w["damage"]), p.weapon, p.peer_id, shot_no, bvel)
+			p.rpc_id(1, "spawn_bullet", muzzle, d, float(w["speed"]), int(w["damage"]), p.weapon, p.peer_id, shot_no, bvel)
 	p._play_sound(str(w["sound"]))
 	_show_muzzle()
 	# Weapon feel: velocity kick opposite the shot, camera shake for

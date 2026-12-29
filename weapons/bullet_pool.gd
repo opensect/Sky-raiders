@@ -31,6 +31,8 @@ func _init(scene: PackedScene, parent: Node, pool_size: int = DEFAULT_SIZE) -> v
 		b.set_physics_process(false)
 		b.name = "pool_%d" % i
 		_parent.add_child(b)
+		# Disable after entering the tree, where Godot enables overrides.
+		b.set_physics_process(false)
 		_pool.append(b)
 		_available.append(b)
 

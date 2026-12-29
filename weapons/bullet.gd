@@ -156,7 +156,7 @@ func _despawn() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _dead:
+	if not active or _dead:
 		return
 	# Gravity (rockets arc, GAP-10) + drag, then integrate the velocity
 	# vector (GAP-55 inheritance is baked into `velocity` at setup).
